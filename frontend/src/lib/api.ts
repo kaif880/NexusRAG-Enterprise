@@ -27,6 +27,8 @@ function apiUrl(path: string): URL {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT'
   json?: unknown
+  form?: FormData
+  responseType?: 'blob'
   token?: string
   cookie?: boolean
   signal?: AbortSignal
@@ -45,11 +47,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
   if (options.cookie) headers.set('X-CSRF-Protection', '1')
   if (options.json !== undefined) headers.set('Content-Type', 'application/json')
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const timeout = AbortSignal.timeout(options.form ? 65_000 : options.responseType === 'blob' ? 30_000 : REQUEST_TIMEOUT_MS)
   const response = await fetch(apiUrl(`/api/v1${path}`), {
     method: options.method ?? 'GET', headers, cache: 'no-store',
     credentials: options.cookie ? 'include' : 'omit',
-    body: options.json === undefined ? undefined : JSON.stringify(options.json),
+    body: options.form ?? (options.json === undefined ? undefined : JSON.stringify(options.json)),
     signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
   })
   if (!response.ok) {
@@ -58,6 +60,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiRequestError(response.status, typeof error.code === 'string' ? error.code : 'request_failed',
       typeof error.message === 'string' ? error.message : 'The request could not be completed.')
   }
+  if (options.responseType === 'blob') return await response.blob() as T
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 

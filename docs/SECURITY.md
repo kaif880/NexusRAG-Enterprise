@@ -1,5 +1,22 @@
 # Security
 
+## Phase 3 document controls
+
+| Operation | Employee | IT Engineer | Admin |
+| --- | --- | --- | --- |
+| List, inspect, and download ready content | Organization, assigned department, or eligible private read grant | Same read access plus owned private content | All documents |
+| Create collections and upload | — | Assigned department or owned private scope | All scopes |
+| Replace, retry, archive, edit collection | — | Assigned department or owned private scope | All scopes |
+| Change document visibility and private grants | — | — | Yes |
+
+Collection access and document access must both match. A private grant adds read access to a document for an active user who can already access its collection. A grant never expands collection membership or management privileges. Archived documents are filtered out of the default list and retain authorized access to version history. Out-of-scope IDs yield the same response as missing resources. These same scope predicates will be required in future retrieval queries.
+
+The upload handler checks authenticated management permission before parsing the multipart body. It enforces a per-file limit, total byte cap, file count, and request deadline. It validates format and content type, checks binary signatures or supported text encodings, and sanitizes names for display and attachment headers. Storage paths are generated from UUIDs under Git-ignored `.local`, outside the Vite and API file-serving roots. Downloads require a ready version and use attachment disposition and `nosniff`.
+
+Parsers run in short-lived processes with a 384 MiB memory limit and a configurable wall-clock timeout. DOCX parsing checks ZIP member paths, count, expanded size, and ratio and reads only required XML parts through defusedxml. PDF processing bounds page count and extraction. Original bytes, document text, and extracted locations are untrusted. The UI renders previews as plain text. Audit records use IDs and action/outcome labels for uploads, publication, failures, retries, permission changes, archival, and relevant denials.
+
+The worker process uses the developer's OS account. Resource limits isolate parser memory and runtime. A production deployment would also need filesystem and network isolation, storage quotas, backup and retention policies, and malware scanning. The original file store and PostgreSQL data should be backed up together.
+
 ## Phase 2 identity controls
 
 - Passwords use salted Argon2id with 64 MiB of memory, three iterations, and parallelism two. The API returns the same credential failure for unknown email, incorrect password, and disabled accounts. A dummy hash keeps unknown-email verification on the same password-check path. The initial administrator is created through an interactive terminal, with no seeded password.

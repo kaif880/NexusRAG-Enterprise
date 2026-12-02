@@ -8,6 +8,7 @@ argon2-cffi-bindings==26.2.0
 cffi==2.1.1
 click==8.5.1
 colorama==0.4.6; sys_platform == "win32"
+defusedxml==0.7.1
 dnspython==2.9.2
 email-validator==2.4.0
 fastapi==0.165.0
@@ -24,7 +25,9 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pydantic-settings==2.16.3
 pyjwt==2.15.1
+pypdf==7.2.0
 python-dotenv==1.2.4
+python-multipart==0.0.34
 sqlalchemy==2.0.58
 starlette==1.10.0
 typing-extensions==4.16.0

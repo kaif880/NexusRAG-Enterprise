@@ -15,11 +15,16 @@ class Permission(StrEnum):
     ROLES_ASSIGN = "roles:assign"
     DEPARTMENTS_MANAGE = "departments:manage"
     AUDIT_READ = "audit:read"
+    DOCUMENT_READ = "documents:read"
+    DOCUMENT_MANAGE = "documents:manage"
+    DOCUMENT_PERMISSIONS = "documents:permissions"
 
 
 ROLE_PERMISSIONS = {
-    RoleCode.EMPLOYEE: frozenset({Permission.WORKSPACE_ACCESS}),
-    RoleCode.IT_ENGINEER: frozenset({Permission.WORKSPACE_ACCESS, Permission.IT_WORKSPACE}),
+    RoleCode.EMPLOYEE: frozenset({Permission.WORKSPACE_ACCESS, Permission.DOCUMENT_READ}),
+    RoleCode.IT_ENGINEER: frozenset({
+        Permission.WORKSPACE_ACCESS, Permission.IT_WORKSPACE, Permission.DOCUMENT_READ, Permission.DOCUMENT_MANAGE,
+    }),
     RoleCode.ADMIN: frozenset(Permission),
 }
 

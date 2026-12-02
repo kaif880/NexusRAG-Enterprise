@@ -1,5 +1,60 @@
 # Architecture
 
+## Phase 3 document ingestion
+
+```mermaid
+flowchart LR
+    Browser[Knowledge Base] -->|Bearer + bounded multipart| API[FastAPI]
+    API -->|Check collection and document scope| PostgreSQL[(PostgreSQL)]
+    API -->|Validate, hash, store original| Private[Private UUID storage]
+    API -->|Commit version and pending job| PostgreSQL
+    PostgreSQL -->|Claim with SKIP LOCKED and lease| Worker[Local worker]
+    Private --> Worker
+    Worker -->|Read-only parse with time and memory limits| Parser[Format parser process]
+    Parser -->|Normalized text, chunks, source locations| Worker
+    Worker -->|Publish successful version and audit atomically| PostgreSQL
+    PostgreSQL -->|Authorized versions and chunks| API
+    Private -->|Authorized attachment| API
+```
+
+```mermaid
+erDiagram
+    USERS ||--o{ DOCUMENT_COLLECTIONS : owns
+    DEPARTMENTS o|--o{ DOCUMENT_COLLECTIONS : scopes
+    DOCUMENT_COLLECTIONS ||--o{ DOCUMENTS : groups
+    USERS ||--o{ DOCUMENTS : owns
+    DEPARTMENTS o|--o{ DOCUMENTS : scopes
+    DOCUMENTS ||--|{ DOCUMENT_VERSIONS : retains
+    DOCUMENTS o|--o| DOCUMENT_VERSIONS : publishes
+    USERS ||--o{ DOCUMENT_VERSIONS : uploads
+    DOCUMENT_VERSIONS ||--|| INGESTION_JOBS : queues
+    DOCUMENT_VERSIONS ||--o{ DOCUMENT_CHUNKS : locates
+    DOCUMENTS ||--o{ DOCUMENT_ACCESS_PERMISSIONS : shares
+    USERS ||--o{ DOCUMENT_ACCESS_PERMISSIONS : receives
+```
+
+Revision `20261202_0002` adds the six document tables. `document_versions` holds the immutable file checksum, uploader, timestamps, and a bounded display preview. `documents.current_version_id` references a version of that specific document through a composite foreign key. Each version has one persisted job. A chunk has a deterministic UUID derived from its version UUID and position. The `(version_id, position)` constraint prevents duplicate positions and JSONB stores source offsets and references. Private read grants use `(document_id, user_id)` as a composite key.
+
+Uploads stream through filename, size, MIME, and signature checks. SHA-256 detects duplicates within the collection and matching visibility scope, with owner isolation for private documents. The collection row lock serializes duplicate checks and replacements. The API writes originals before committing metadata so a committed version can be processed. Definite rollbacks clean up newly written files. A worker sweep checks aged unreferenced UUID blobs under an advisory lock and handles cases where a process crashed before commit.
+
+Jobs progress from `pending/queued` to `processing/extracting`, `processing/publishing`, and `ready/complete` or `failed`. The worker claims a pending or expired-lease job using `FOR UPDATE SKIP LOCKED`. Publication checks the lease token and writes chunks, preview, job outcome, audit event, and the new current-version pointer in one transaction. A failed replacement keeps the previous published version. The higher successful version number wins when processing finishes out of order.
+
+### Phase 3 HTTP surface
+
+All paths below are under `/api/v1`. Collection, document, version, and chunk lists are paginated.
+
+| Path | Methods and behavior |
+| --- | --- |
+| `/collections`, `/collections/{id}` | List, create, edit collection name and description |
+| `/documents`, `/documents/{id}` | List by title or filename and filters, upload multipart batch, and read details |
+| `/documents/limits`, `/documents/stats` | Read actual limits and access-filtered overview statistics |
+| `/documents/{id}/versions` | List history and upload one replacement |
+| `/documents/{id}/versions/{version}/status` | Read persisted stage, outcome, attempts, and safe error code |
+| `/documents/{id}/versions/{version}/preview`, `.../chunks`, `.../download` | Read normalized text, ordered sources, or original attachment once the version is ready |
+| `/documents/{id}/versions/{version}/retry` | Requeue a failed job within the attempt limit |
+| `/documents/{id}/permissions` | Read and update visibility and explicit private read grants |
+| `/documents/{id}/archive` | Archive and retain history |
+
 ## Phase 2 identity and persistence
 
 The FastAPI factory creates a PostgreSQL connection pool when a database URL is configured. A request-scoped session releases its connection at the end of the request and rolls back unfinished work. Identity mutations commit the state change and its audit event together. Database conflicts and connectivity failures use the existing error envelope. `/health` reports process liveness and `/ready` uses `SELECT 1` to check database connectivity. Alembic owns schema changes.

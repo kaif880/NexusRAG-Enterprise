@@ -48,6 +48,22 @@ Change the backend state while the frontend is open. Stop the API, click **Check
 | RBAC | Roles grant permissions. FastAPI enforces the permission, while React uses the permission list to show useful navigation. |
 | CSRF | A browser may attach cookies when a hostile page causes a request. SameSite, exact origin validation, and the required custom header help reject unintended cookie-authenticated writes. |
 
+## Ingestion concepts in Phase 3
+
+| Concept | What to explain |
+| --- | --- |
+| Ingestion and ETL | Extract readable text from an uploaded file, transform it into normalized text and chunks, then load the results into PostgreSQL alongside the version. |
+| Text extraction | A PDF parser reads the text layer, DOCX reads paragraph XML, CSV reads quoted records, and TXT or Markdown decodes Unicode text. A scanned PDF may contain only images and requires OCR before it can provide text. |
+| Data preprocessing | Normalize Unicode and whitespace while retaining paragraph, page, and heading boundaries. Read only required archive members and reject files that exceed parsing limits. |
+| Metadata | A file's uploader, checksum, version, visibility, and source locations explain where a piece of text came from and who can read it. |
+| Content hashing | SHA-256 summarizes raw bytes. Two files with identical bytes produce the same digest, regardless of filename. A file edited or re-encoded can have the same meaning and a different digest. |
+| Chunk size and overlap | Start with at most 900 Unicode characters per chunk and 150 characters of overlap. Prefer paragraph breaks and then spaces. Larger chunks provide more context while making a match less precise. Overlap preserves boundary context and increases storage and retrieval redundancy. |
+| Idempotency | Reprocessing the same version should produce the same chunk IDs and ordering. A lease token protects publication after an interruption, and one database transaction commits the result. |
+| Document authorization | Check the parent collection and document before returning details or content. Reuse the same access predicates when later ranking and retrieving passages. |
+| Grounded retrieval preparation | A future answer can cite a particular version, chunk, page, heading, or row. If a document changes, the cited source remains traceable to the older retained version. |
+
+Try demonstrating this with a short Markdown checklist and a CSV sample containing quoted fields. Upload both files, inspect the headings and row references in the resulting chunks, then submit a damaged replacement and show that the published version stays available.
+
 ## Concepts for later phases
 
 - **Retrieval-augmented generation.** Find relevant passages first, send them to a language model with the question, and cite the passages used. Retrieval quality and citation correctness can be measured separately.

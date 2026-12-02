@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../../lib/api'
 import { useAuth } from '../auth/auth'
 
@@ -9,29 +9,38 @@ export interface Page<T> {
   offset: number
 }
 
-export function useResource<T>(path: string | null) {
+export function useResource<T>(path: string | null, keepData = false) {
   const { request } = useAuth()
   const [revision, setRevision] = useState(0)
-  const [result, setResult] = useState<{ key: string; data?: T; error?: string }>()
+  const [result, setResult] = useState<{ key: string; path: string; data?: T; error?: string }>()
   const key = path + '#' + revision
+  const reload = useCallback(() => setRevision((value) => value + 1), [])
 
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
     void request<T>(path, { signal: controller.signal }).then(
-      (data) => { if (!controller.signal.aborted) setResult({ key, data }) },
+      (data) => { if (!controller.signal.aborted) setResult({ key, path, data }) },
       (error) => {
-        if (!controller.signal.aborted) setResult({ key, error: errorMessage(error, 'Unable to load this information.') })
+        if (!controller.signal.aborted) setResult({ key, path, error: errorMessage(error, 'Unable to load this information.') })
       },
     )
     return () => controller.abort()
   }, [key, path, request])
 
   return {
-    data: result?.key === key ? result.data : undefined,
+    data: result && (result.key === key || (keepData && result.path === path)) ? result.data : undefined,
     error: result?.key === key ? result.error : undefined,
-    reload: () => setRevision((value) => value + 1),
+    reload,
   }
+}
+
+export function usePolling(active: boolean, reload: () => void) {
+  useEffect(() => {
+    if (!active) return
+    const timer = window.setInterval(reload, 1800)
+    return () => window.clearInterval(timer)
+  }, [active, reload])
 }
 
 export function useOperation() {

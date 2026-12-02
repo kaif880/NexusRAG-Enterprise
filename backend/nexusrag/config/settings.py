@@ -9,6 +9,7 @@ from sqlalchemy.exc import ArgumentError
 SERVICE_NAME = "nexusrag-api"
 API_VERSION = "0.1.0"
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+WORKSPACE = ENV_FILE.parents[1]
 
 
 class Settings(BaseSettings):
@@ -27,6 +28,13 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr | None = None
     access_ttl_seconds: int = Field(default=300, ge=1, le=900)
     session_ttl_seconds: int = Field(default=604800, ge=60, le=2592000)
+    document_storage_dir: Path = WORKSPACE / ".local" / "document-storage"
+    document_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
+    document_batch_limit: int = Field(default=5, ge=1, le=10)
+    document_chunk_size: int = Field(default=900, ge=200, le=4000)
+    document_chunk_overlap: int = Field(default=150, ge=0, le=2000)
+    document_parse_seconds: int = Field(default=25, ge=1, le=120)
+    document_max_attempts: int = Field(default=3, ge=1, le=10)
 
     @field_validator("cors_origins")
     @classmethod
@@ -46,6 +54,10 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_services(self) -> "Settings":
         self.db_url()
+        if self.document_chunk_overlap > self.document_chunk_size // 2:
+            raise ValueError("Document chunk overlap must be at most half the chunk size.")
+        if not self.document_storage_dir.resolve().is_relative_to(WORKSPACE / ".local"):
+            raise ValueError("Document storage must resolve inside the workspace .local directory.")
         if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value().encode()) < 32:
             raise ValueError("NEXUSRAG_JWT_SECRET must contain at least 32 bytes.")
         if self.environment == "production" and not self.auth_enabled:

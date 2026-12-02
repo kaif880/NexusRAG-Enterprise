@@ -43,3 +43,15 @@ Use a five-minute access JWT and a rotating opaque refresh cookie with a seven-d
 ## 011 · Serialize administrator changes
 
 Take the same PostgreSQL advisory transaction lock for administrator API writes and interactive bootstrap. Check current privileges after acquiring it and refuse a role or status change that would leave zero active administrators. Write the audit event in the mutation transaction.
+
+## 012 · PostgreSQL as the ingestion queue
+
+Keep one persisted job per version and run a separate local worker. Transactional claims with expiring leases recover interrupted work. Finalization verifies the lease token and publishes a replacement only after it is ready. The schema uses standard PostgreSQL and leaves vector indexing to retrieval work.
+
+## 013 · Private originals, version-linked text
+
+Store original bytes under generated UUID filenames outside the served tree. Keep normalized chunks, preview text, source locations, and SHA-256 in PostgreSQL. Retain earlier versions and use archival for removal from the active view. Separating content from filenames prevents path input from deciding storage location.
+
+## 014 · Collection and document access intersect
+
+Require scope checks on both parent collection and document for all content reads. Use scoped department or owner write access for engineers. Keep explicit read grants and visibility changes under administrator control.

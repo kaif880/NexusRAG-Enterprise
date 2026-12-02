@@ -58,6 +58,7 @@ export type AppModule = (typeof modules)[number]
 export type ModuleId = AppModule['id']
 
 const modulePermissions: Partial<Record<ModuleId, string>> = {
+  knowledge: 'documents:read',
   incidents: 'it:workspace', workflows: 'it:workspace', approvals: 'it:workspace',
   evaluation: 'administration:preview', observability: 'administration:preview',
   security: 'audit:read', users: 'users:manage', departments: 'departments:manage',

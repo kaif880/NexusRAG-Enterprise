@@ -1,8 +1,33 @@
 # Project status
 
-**Phase 2 complete on portable PostgreSQL · 2 December 2026**
+**Phase 3 complete on portable PostgreSQL · 2 December 2026**
 
-Phase 2 adds the PostgreSQL identity schema, secure session flow, role authorization, user and department administration, and an audit view. Phase 1 was committed locally as `9458b95` after the reviewed baseline passed 9 backend and 25 frontend tests. Phase 3 remains pending. See the [roadmap](ROADMAP.md).
+The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 3 verification
+
+| Check | Actual result |
+| --- | --- |
+| Database and migration | Applied additive revision `20261202_0002` to the existing development database on PostgreSQL `17.12`, port `55432`. The existing user and role records, including the active administrator, were preserved. An isolated migration test verified upgrade, downgrade to Phase 2, re-upgrade, and Alembic metadata parity. |
+| Backend | **51 tests passed**, including **18 PostgreSQL integration cases** in disposable databases. The suite checks extraction and source locations, upload limits and validation, duplicate handling, version publication, retry and recovery, scoped access, and previous identity behavior. `pip check` passed. |
+| Frontend | **34 tests passed** across five files. ESLint, TypeScript, and the Vite production build passed. |
+| Browser | Desktop and mobile Chrome exercised signed-in access, collection creation, batch and drag-and-drop upload, processing to Ready, text and source chunks, failed replacement and retry, archival, private visibility, and employee read-only filtering. No unexpected console errors were recorded. |
+| PowerShell | Managed startup, status, repeated startup, smoke check, and shutdown passed on API port `18080` and frontend port `15173` using isolated data. PostgreSQL on `55432` was reused and stayed running. The already-running default services were left running. |
+
+### Ingestion examples
+
+| Synthetic file | Stored result |
+| --- | --- |
+| `quartz.pdf` | Ready. “Quartz brief” is located on page 1, paragraph 1. |
+| `charter.docx` | Ready. “Keep café notes current.” is located under “Team charter”, paragraph 2. |
+| `cafe.txt` | Ready. “Café operations notes.” is located on line 1, paragraph 1. |
+| `queue.csv` | Ready. `Operations \| ready` is located on row 2, line 2. |
+| `launch.md` | Ready. The “Launch checklist” heading and first paragraph retain lines 1 and 3. |
+| `incomplete.pdf` | Failed after two attempts. The previous `quartz.pdf` version remained published. |
+
+Browser captures are in Git-ignored `.local/screenshots/phase-3/` as `desktop-ingested-documents.png`, `desktop-source-chunks.png`, `desktop-failed-replacement.png`, and `mobile-authorized-documents.png`.
+
+The [architecture diagrams and API table](ARCHITECTURE.md), [document authorization matrix](SECURITY.md), and [interview learning guide](LEARNING_GUIDE.md) describe the implementation. Scanned PDFs require OCR before extraction. Document title and filename search is available in Knowledge Base. Docker daemon and pgvector runtime verification remain pending.
 
 ## Phase 2 database and migration verification
 
@@ -12,7 +37,7 @@ Phase 2 adds the PostgreSQL identity schema, secure session flow, role authoriza
 | PostgreSQL fallback | Verified and extracted a portable PostgreSQL `17.12` distribution inside `.local/postgres17`. Started a new SCRAM-authenticated cluster at `127.0.0.1:55432`. No system install was needed. |
 | Compose and pgvector | `docker compose -f infrastructure/compose.yaml config --quiet` passed with the existing Docker client configuration permission warning. The Compose image includes pgvector. The portable verification server confirmed the extension was unavailable, and container runtime verification remains pending. |
 | Migration correctness | Applied revision `20261202_0001` to scratch databases and ran `upgrade head → downgrade base → upgrade head` with Alembic. Verified role seeding, empty schema after downgrade apart from Alembic's version table, and `command.check` against the ORM metadata. |
-| Local development data | Applied `upgrade head` and verified `current` on the dedicated local development database. Generated settings are in ignored `backend/.env`. The development database is ready for interactive first-admin creation. |
+| Local development data | Applied the Phase 2 migration on the dedicated local development database. Generated settings are in ignored `backend/.env`. The project owner then created the administrator interactively. |
 | Test isolation | Integration tests created UUID-named scratch databases via the local maintenance connection and removed only the databases they created. Browser verification used separate fresh databases with distinct owner roles. |
 
 ## Phase 2 application verification
@@ -123,5 +148,5 @@ The local browser check ran with `node .local/verify-phase1.mjs`. Screenshots ar
 - The health endpoint checks the FastAPI process. `/ready` checks database connectivity. Apply Alembic migrations separately before signing in.
 - The UI checks on initial load and on explicit refresh or retry. Interactive Swagger UI uses a public CDN for its assets, while the OpenAPI JSON is local.
 - The repository defines Windows and Linux GitHub Actions jobs. Verification ran on the local Windows host. Hosted workflow execution remains pending because the repository has stayed local.
-- Global search indexes authorized page names and descriptions. Document search, ingestion, AI responses, ticket operations, approval execution, and telemetry require future services.
+- Global search indexes authorized page names and descriptions. Knowledge Base supports metadata search. Semantic retrieval, AI responses, ticket operations, approval execution, and telemetry require future services.
 - Hosted production needs an SPA fallback for deep links. Browser checks used local Chrome and targeted keyboard and accessibility tree checks.

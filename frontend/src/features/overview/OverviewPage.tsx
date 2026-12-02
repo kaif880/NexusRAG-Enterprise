@@ -4,15 +4,25 @@ import { canOpenModule, modules } from '../../app/modules'
 import { EmptyState, IconTile, PageHeading, PreviewBadge } from '../../components/ui'
 import { BackendStatus } from '../health/BackendStatus'
 import { useAuth } from '../auth/auth'
+import { useResource } from '../identity/useResource'
+import type { DocumentStats } from '../knowledge/documents'
 
 export function OverviewPage() {
   const { state } = useAuth()
+  const { data: stats } = useResource<DocumentStats>(state.kind === 'authenticated' &&
+    state.user.permissions.includes('documents:read') ? '/documents/stats' : null)
   const visibleModules = state.kind === 'authenticated' ? modules.filter((module) => canOpenModule(module, state.user.permissions)) : []
   return (
     <div className="overview">
       <PageHeading title="Workspace overview"
         description="One workspace for enterprise knowledge, AI workflows, and IT operations." />
       <BackendStatus />
+      {typeof stats?.documents === 'number' && <dl className="document-stats" aria-label="Accessible document statistics">
+        <div className="panel"><dt>Accessible documents</dt><dd>{stats.documents}</dd></div>
+        <div className="panel"><dt>Published versions available</dt><dd>{stats.ready}</dd></div>
+        <div className="panel"><dt>Latest uploads in progress</dt><dd>{stats.processing}</dd></div>
+        <div className="panel"><dt>Latest uploads failed</dt><dd>{stats.failed}</dd></div>
+      </dl>}
 
       <section className="overview__modules" aria-labelledby="workspace-modules">
         <header className="section-heading">
@@ -22,7 +32,7 @@ export function OverviewPage() {
         <div className="module-grid">
           {visibleModules.filter((module) => 'accent' in module).map((module) => (
             <Link className="panel module-card" to={module.path} key={module.id}>
-              <div className="module-card__top"><IconTile icon={module.icon} accent={module.accent} /><PreviewBadge /></div>
+              <div className="module-card__top"><IconTile icon={module.icon} accent={module.accent} />{module.id !== 'knowledge' && <PreviewBadge />}</div>
               <div className="module-card__title"><h3>{module.title}</h3><ArrowUpRight size={16} aria-hidden="true" /></div>
               <p>{module.summary}</p>
             </Link>

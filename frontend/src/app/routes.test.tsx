@@ -16,10 +16,14 @@ const admin: AuthContextValue = {
     id: 'test-admin', display_name: 'Route Test Admin', email: 'routes@example.com', is_active: true,
     department_id: null, department_name: null, roles: ['admin'],
     permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read',
-      'users:manage', 'roles:assign', 'departments:manage'],
+      'users:manage', 'roles:assign', 'departments:manage', 'documents:read', 'documents:manage', 'documents:permissions'],
   } },
   retry: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), refreshProfile: vi.fn(),
-  request: async <T,>(path: string) => (path === '/roles' ? [] : { items: [], total: 0, offset: 0, limit: 20 }) as T,
+  request: async <T,>(path: string) => {
+    if (path === '/roles') return [] as T
+    if (path === '/documents/limits') return { max_file_bytes: 1024, max_files: 3, formats: ['txt'] } as T
+    return { items: [], total: 0, offset: 0, limit: 20 } as T
+  },
 }
 const dialogs = {
   showModal(this: HTMLDialogElement) { this.setAttribute('open', '') },
@@ -60,7 +64,7 @@ describe('route composition', () => {
   it('keeps the shell and liveness result across navigation', async () => {
     renderApp('/')
     await screen.findByText('nexusrag-api · v0.1.0')
-    fireEvent.click(screen.getByRole('link', { name: /Knowledge Base Preview|Preview Knowledge Base/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Knowledge Base Organize/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Knowledge Base' })).toBeTruthy()
     expect(screen.getByRole('main')).toBe(document.activeElement)
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Knowledge Base')).toBeTruthy()
@@ -170,11 +174,12 @@ describe('unavailable services', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps ingestion, search, and filtering disabled', async () => {
+  it('enables document filters and requires a collection before uploading', async () => {
     renderApp('/knowledge-base')
     await screen.findByText('API connected')
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Search documents' }).disabled).toBe(true)
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Filter by processing status' }).disabled).toBe(true)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Choose files' }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search documents' }).disabled).toBe(false)
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Processing' }).disabled).toBe(false)
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Browse files' })).disabled).toBe(true)
+    expect(screen.getByText('Create a collection to start uploading.')).toBeTruthy()
   })
 })

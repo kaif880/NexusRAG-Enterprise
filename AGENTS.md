@@ -20,3 +20,9 @@
 - Use PostgreSQL with psycopg, SQLAlchemy sessions, and checked-in Alembic revisions. Keep `/health` dependency-free and use `/ready` for database connectivity. Test migrations on fresh scratch databases from `NEXUSRAG_TEST_SERVER_URL` only. Database tests must never downgrade a database that contains project data.
 - Enforce permissions from current database state on every protected API call. Any administrator mutation and administrator initialization must take the same transaction-scoped PostgreSQL advisory lock before checking the last-admin invariant. Audit permission denials and successful mutations without logging credential or request-body data.
 - Keep access tokens in memory and refresh tokens in an HttpOnly cookie. Persist only refresh-token hashes on the server. Keep exact frontend origin and CSRF checks on cookie-authenticated writes, including login, rotation, and logout. Preserve the development loopback and production HTTPS distinction.
+
+## Document ingestion
+
+- Apply the same collection and document authorization to lists, statistics, versions, previews, chunks, and original downloads. Authorize both objects when crossing an ID boundary. Keep scoped grants and upload rights separate.
+- Use UUID-derived private storage paths and bounded parsing subprocesses. Treat filenames and extracted text as untrusted data. Keep log and audit events free of file contents. Publish a replacement only after the chunks and successful job state commit.
+- Verify migration and ingestion changes against isolated PostgreSQL databases and separate `.local` storage roots. Keep user data, originals, runtime state, and verification captures out of Git.

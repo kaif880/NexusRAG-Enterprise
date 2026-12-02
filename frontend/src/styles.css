@@ -2,6 +2,7 @@
 @import './app/shell/shell.css';
 @import './features/workspace.css';
 @import './features/identity/identity.css';
+@import './features/knowledge/knowledge.css';
 
 @font-face {
   font-family: Inter;
