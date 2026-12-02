@@ -1,0 +1,14 @@
+# Roadmap
+
+NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science campus recruitment. Each phase produces a runnable slice with evidence that its critical path works.
+
+| Phase | Scope | Exit evidence |
+| --- | --- | --- |
+| 0 · Foundation | Monorepo, typed configuration, FastAPI, React, live health UI, tests, CI definition, and documentation | Both local servers run, a browser reads the real health endpoint, and tests and build run successfully |
+| 1 · Identity and data | PostgreSQL and pgvector via Docker Compose, SQLAlchemy models, Alembic migrations, JWT authentication, and RBAC | A fresh database migrates and authorization tests show allowed and denied resource access |
+| 2 · Knowledge ingestion | Multi-format ingestion, document metadata and versions, chunking, Sentence Transformers embeddings, and ingestion status | Supported files create traceable chunks and repeated ingestion handles document versions consistently |
+| 3 · Retrieval and answers | PostgreSQL keyword search, vector similarity, hybrid ranking, cross-encoder reranking, cited answers, and conflict detection | Retrieval quality is measured on a labeled set and citations resolve to the relevant source versions |
+| 4 · IT operations | LangChain and LangGraph orchestration, allowlisted MCP tools, incident investigation, ticket workflows, and human approval | An investigation produces evidence and a proposed action, with mutation gated by an authorized approval and audit record |
+| 5 · Evaluation and administration | Prompt injection defenses and evaluations, observability, costs, and administration dashboard | Evaluation records include citation quality, authorization failures, prompt injection handling, latency, and cost |
+
+Security runs through each phase. Authorization starts with the data model and applies to retrieval, citations, ticket actions, and administration. Prompt isolation and least-privilege tools become acceptance criteria when those features are introduced.

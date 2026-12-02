@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+testpaths = ["tests/backend"]
+pythonpath = ["backend"]
+addopts = "--strict-config --strict-markers"
