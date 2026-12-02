@@ -1,10 +1,52 @@
 # Project status
 
-**Phase 0 complete · 2 December 2026**
+**Phase 1 complete · 2 December 2026**
 
-Phase 0 includes a runnable FastAPI and React monorepo, checked dependency locks, a local integration script, and a Windows/Linux CI definition. Phase 1 is pending. See the [roadmap](ROADMAP.md) for the later phases.
+Phase 1 adds the enterprise application shell and 12 routes. It preserves the Phase 0 FastAPI service, validated API client, and network configuration. The local Phase 0 baseline is commit `5f66d21`. Phase 2 is pending. See the [roadmap](ROADMAP.md) for later phases.
 
-## Verification on Windows
+## Phase 1 delivery
+
+| Area | Implemented behavior |
+| --- | --- |
+| Shell | Desktop collapse, mobile drawer, breadcrumbs, active navigation, keyboard page search, and child route error boundaries. |
+| Overview | Live API liveness and version, an explicit recheck and retry, workspace preview links, and an empty activity state. |
+| AI Assistant | Editable local drafts and clearly labeled examples, with layouts for conversation, history, source citations, and document context. Sending and history are unavailable. |
+| Knowledge Base | Collection and metadata columns, processing status layout, document details, and an upload area. Ingestion, search, and filters are unavailable. |
+| Settings | Light and dark themes, compact desktop sidebar, and reduced motion persist in this browser. A failed storage write leaves session preferences usable. |
+| Other routes | Intelligent Search, Incidents & Tickets, AI Workflows, Approvals, AI Evaluation, Observability, Security & Audit, and User Management are labeled previews. |
+
+The frontend uses React Router `7.18.7`, Lucide `1.86.0`, and Inter `5.3.0` through Fontsource. Package versions are recorded in `frontend/package-lock.json`. See [architecture](ARCHITECTURE.md) for the design tokens, focus behavior, and component hierarchy.
+
+## Phase 1 verification on Windows
+
+| Check | Actual result |
+| --- | --- |
+| Phase 0 baseline | 9 backend tests and 4 frontend tests passed before implementation. The reviewed Phase 0 files were committed locally. |
+| Backend regression | `python -m pytest -o cache_dir=.local/pytest-phase-1` passed all 9 tests. |
+| Frontend tests | `npm test` passed all 25 tests across 3 files. Coverage includes all routes, unknown and failed routes, keyboard navigation, drawer interaction, theme and preference persistence, API validation, retry, and preview behavior. |
+| TypeScript, lint, and build | `npm run typecheck`, `npm run lint`, and `npm run build` completed successfully. |
+| Live API | `scripts/smoke.ps1` verified both live processes and the development CORS response. Chrome received the real `/health` response and recovered after a deliberately blocked request. |
+| Chrome layout | All 12 routes were checked at desktop `1440 × 900`, tablet `820 × 1180`, and mobile `390 × 844`. No horizontal overflow or unnamed interactive controls appeared in the accessibility tree checks. |
+| Chrome interactions | Verified focus in modal navigation and search, Escape, Tab, keyboard selection, persisted theme and sidebar on reload, direct route loading and recovery, and disabled preview actions. Normal usage produced zero console errors. |
+
+The local browser check ran with `node .local/verify-phase1.mjs`. Screenshots are saved under `.local/screenshots/phase-1/`, which Git ignores.
+
+| Screenshot | View |
+| --- | --- |
+| `desktop-overview-light.png` | Desktop workspace and live connection |
+| `tablet-assistant-dark.png` | Tablet AI Assistant with an example loaded as an editable draft |
+| `mobile-knowledge-base-light.png` | Mobile Knowledge Base |
+| `mobile-navigation-light.png` | Mobile navigation drawer |
+
+## Phase 1 file inventory
+
+- Added `frontend/public/favicon.svg`.
+- Added `frontend/src/app/{modules.ts,routes.tsx,routes.test.tsx}` and `frontend/src/app/shell/{AppShell.tsx,PageSearch.tsx,Sidebar.tsx,shell.css}`.
+- Added `frontend/src/components/{Modal.tsx,ui.tsx}`.
+- Added `frontend/src/features/{assistant/AssistantPage.tsx,health/HealthProvider.tsx,health/connection.ts,knowledge/KnowledgePage.tsx,overview/OverviewPage.tsx,preferences/PreferencesProvider.tsx,preferences/SettingsPage.tsx,preferences/preferences.ts,preview/ModulePreview.tsx,workspace.css}`.
+- Modified `frontend/{index.html,package.json,package-lock.json}`, `frontend/src/{styles.css,app/App.tsx,features/health/BackendStatus.tsx,features/health/BackendStatus.test.tsx}`, `README.md`, and `docs/{ARCHITECTURE.md,DECISIONS.md,LEARNING_GUIDE.md,PROJECT_STATUS.md,ROADMAP.md}`.
+
+## Phase 0 verification on Windows
 
 | Check | Result |
 | --- | --- |
@@ -42,7 +84,8 @@ Phase 0 includes a runnable FastAPI and React monorepo, checked dependency locks
 
 ## Pending work and limitations
 
-- The health endpoint checks the FastAPI process. Backend readiness checks and persistent services arrive with PostgreSQL and pgvector in Phase 1.
+- The health endpoint checks the FastAPI process. Database readiness checks and persistent services are planned for the identity and data phase.
 - The UI checks on initial load and on explicit refresh or retry. Interactive Swagger UI uses a public CDN for its assets, while the OpenAPI JSON is local.
 - The repository defines Windows and Linux GitHub Actions jobs. Verification ran on the local Windows host. Hosted workflow execution remains pending because the repository has stayed local.
-- Docker container and database provisioning are deferred until the project needs them. Authentication, document ingestion, retrieval, incident handling, agent tools, and the administration dashboard are future roadmap items.
+- Global search indexes page names and descriptions. Document search, identity and role access, ingestion, AI responses, ticket operations, approval execution, and telemetry require future services.
+- Hosted production needs an SPA fallback for deep links. Browser checks used local Chrome and targeted keyboard and accessibility tree checks.

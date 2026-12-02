@@ -1,5 +1,32 @@
 # Architecture
 
+## Phase 1 application shell
+
+```mermaid
+flowchart TD
+    Preferences[PreferencesProvider] --> Router[React Router data router]
+    Router --> Shell[AppShell and HealthProvider]
+    Shell --> Navigation[Sidebar, drawer, topbar, and page search]
+    Shell --> Outlet[Route outlet with child error boundary]
+    Outlet --> Pages[Overview, Assistant, Knowledge Base, Settings, and previews]
+    Shell -->|Existing API client| Health[FastAPI GET /health]
+```
+
+- `app/modules.ts` supplies route paths, names, groups, icons, and descriptions to the router, navigation, breadcrumbs, overview links, and search. Unknown URLs offer a link to Overview. Errors inside a route render a local fallback, keeping the shell available. A static production host needs an `index.html` fallback for browser-history routes.
+- `app/shell` owns navigation and layout. `features` owns page behavior and domain layouts. `components` holds shared panels, headings, notices, empty states, icon buttons, hints, and the modal. Page search indexes only the static route metadata and supports arrow keys and Enter.
+- `HealthProvider` scopes the liveness request to the application shell. The topbar and Overview render the same validated result, including the live version in Overview. Navigation does not start another health check. Overview can recheck on demand, and leaving the shell cancels outstanding work.
+- `PreferencesProvider` parses a versioned local-storage record and keeps only theme, sidebar, and motion preferences. It applies the theme and reduced-motion state to the root document. If storage is unavailable, controls still work for the current session.
+
+### Design system and accessibility
+
+| Element | Implementation |
+| --- | --- |
+| Palette | The theme tokens in `frontend/src/styles.css` define deep navy navigation `#0F172A`, blue actions `#2563EB`, teal accent `#0D9488`, the light canvas `#F8FAFC`, white surfaces, and secondary copy `#64748B`. Dark mode overrides surface, text, border, and status tokens. |
+| Typography and icons | Locally served Inter with Segoe UI and system fallbacks. Lucide icons accompany text or an accessible name. |
+| Responsive layout | The desktop navigation collapses to an icon rail. Smaller screens use a native modal drawer. Container queries adapt content to the available area, including after the rail collapses. |
+| Keyboard and screen readers | A skip link, current links, breadcrumbs, visible focus, and route-change focus establish a navigation sequence. Native dialogs handle modal focus and background inertness. The search combobox keeps focus on the input and announces its active option. Tooltips show on hover or focus, while controls carry their own accessible names. |
+| Motion | The interface responds to both the system's `prefers-reduced-motion` setting and the local reduced-motion preference. |
+
 ## Phase 0 runtime
 
 ```mermaid
@@ -22,8 +49,9 @@ The frontend checks on mount and on demand. A connected result reflects a succes
 
 | Area | Responsibility |
 | --- | --- |
-| `frontend/src/app` | Application composition |
-| `frontend/src/features/health` | Health request lifecycle and status presentation |
+| `frontend/src/app` | Route registry, router, and shell |
+| `frontend/src/components` | Shared interface primitives |
+| `frontend/src/features` | Route pages, health request lifecycle, and preferences |
 | `frontend/src/lib` | Shared browser-side API client |
 | `backend/nexusrag/main.py` | App assembly, CORS, request correlation, exception boundary |
 | `backend/nexusrag/api` | HTTP routes and error handling |

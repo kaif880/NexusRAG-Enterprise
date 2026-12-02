@@ -19,6 +19,18 @@ Change the backend state while the frontend is open. Stop the API, click **Check
 | Testing layers | Pytest checks the API with an in-process client. Vitest controls the network responses to exercise React state. A real-browser check verifies that both live servers work together under browser CORS rules. |
 | Access control | Authentication answers who the caller is. Authorization checks what the caller may access or change. RBAC assigns permissions through roles. |
 
+## Frontend concepts in Phase 1
+
+| Concept | What to demonstrate |
+| --- | --- |
+| Nested client-side routing | Open `/knowledge-base` directly and navigate to Settings. The router replaces the route content while the shell and its last health result stay mounted. A production static host must return the SPA entry point for these URLs. |
+| Error boundaries | A child route error replaces that page with a recovery view. Navigation outside the boundary remains available. |
+| Reusable design tokens | Switch themes on Settings and inspect a panel. The panel consumes semantic names such as `--surface` and `--text`, whose values change for each theme. |
+| Keyboard focus | Open page search with Ctrl+K or ⌘+K. The dialog moves focus to the input, arrow keys update the active option, and Enter opens the route and focuses its content. Escape dismisses the dialog. |
+| Responsive layout | Resize across desktop, tablet, and mobile. A viewport breakpoint switches the navigation pattern. A container query reflows cards based on the width left for content. |
+| State and persistence | Reload after changing theme or sidebar mode. The provider restores validated preferences from local storage. Assistant drafts live in page state and disappear when the page is left. |
+| Explicit service states | Compare the working **Check again** action with the disabled **Send** action. The health feature has a live API contract. The assistant is a UI preview with clearly scoped local interactions. |
+
 ## Concepts for later phases
 
 - **Retrieval-augmented generation.** Find relevant passages first, send them to a language model with the question, and cite the passages used. Retrieval quality and citation correctness can be measured separately.

@@ -19,3 +19,15 @@ Use Pydantic Settings for environment configuration and FastAPI schemas for resp
 ## 005 · Local and reproducible by default
 
 Install Python packages in a dedicated virtual environment from exact runtime and test requirements and install frontend dependencies from `package-lock.json`. Run Phase 0 without databases or provider accounts so a reviewer can launch it with Python and Node.js alone. Add infrastructure when the feature that needs it is implemented.
+
+## 006 · Route metadata drives navigation
+
+Use React Router's data router so every module has a stable URL and a route-level error boundary. Derive the sidebar, breadcrumbs, overview links, and keyboard page search from one registry. This keeps route labels and availability aligned as the app grows.
+
+## 007 · Theme and navigation preferences stay in the browser
+
+Use CSS custom properties for palette, spacing, and state colors. Store only validated theme, sidebar, and motion preferences in a versioned local-storage entry. Native dialogs provide modal focus and Escape behavior without a second component library. Serve Inter and Lucide with the application so the shell can render without a font or icon CDN.
+
+## 008 · Previews disclose service availability
+
+Expose module URLs now so navigation and layout can be reviewed independently of backend development. Mark previews visibly, use meaningful empty states, and disable operations that require a missing service. Keep the assistant's draft in page memory and share the real FastAPI liveness result between the topbar and Overview.

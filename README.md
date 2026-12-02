@@ -2,7 +2,7 @@
 
 Secure Agentic AI for Enterprise Knowledge & IT Operations
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. Phase 0 delivers a React client that checks a real FastAPI service, along with configuration, tests, and CI. The planned knowledge retrieval and IT operations features are in the [roadmap](docs/ROADMAP.md).
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. Phase 1 delivers a responsive workspace shell with live FastAPI connectivity, keyboard page search, persistent interface preferences, and clearly marked previews of future knowledge and IT operations modules. See the [roadmap](docs/ROADMAP.md) for the service implementation phases.
 
 ## Run on Windows PowerShell
 
@@ -46,7 +46,9 @@ npm.cmd --prefix .\frontend run dev
 
 Use the exact frontend URL in the table. `localhost` is a different browser origin from `127.0.0.1`. Keep `NEXUSRAG_CORS_ORIGINS` in sync if you change the frontend origin. Swagger UI loads its display assets from a public CDN. The OpenAPI JSON is served locally.
 
-The frontend checks the backend when it opens. Use **Check again** to request fresh status or **Retry** after a failure. Press `Ctrl+C` in each terminal to stop the servers.
+The shell checks the API when it opens. In Overview, use **Check again** to request fresh status or **Retry** after a failure. Use **Ctrl+K** or **⌘+K** to find workspace and administration pages. The theme, desktop sidebar, and motion controls are in Settings. Press `Ctrl+C` in each terminal to stop the servers.
+
+Phase 1 screenshots are saved locally under `.local/screenshots/phase-1/`. The directory is Git-ignored. In the Assistant preview you can edit a draft, and the Knowledge Base preview shows the document layout. Sending questions, retrieving citations, and ingesting files require the future services.
 
 ## Local checks
 
