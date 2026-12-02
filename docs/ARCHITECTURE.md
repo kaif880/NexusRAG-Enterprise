@@ -1,5 +1,91 @@
 # Architecture
 
+## Phase 2 identity and persistence
+
+The FastAPI factory creates a PostgreSQL connection pool when a database URL is configured. A request-scoped session releases its connection at the end of the request and rolls back unfinished work. Identity mutations commit the state change and its audit event together. Database conflicts and connectivity failures use the existing error envelope. `/health` reports process liveness and `/ready` uses `SELECT 1` to check database connectivity. Alembic owns schema changes.
+
+```mermaid
+erDiagram
+    DEPARTMENTS o|--o{ USERS : groups
+    USERS ||--o{ USER_ROLES : holds
+    ROLES ||--o{ USER_ROLES : grants
+    USERS ||--o{ REFRESH_SESSIONS : opens
+    USERS o|--o{ AUDIT_EVENTS : acts
+    DEPARTMENTS {
+      uuid id PK
+      string name
+      timestamptz created_at
+    }
+    USERS {
+      uuid id PK
+      string email UK
+      string display_name
+      string password_hash
+      bool is_active
+      uuid department_id FK
+      timestamptz created_at
+    }
+    ROLES {
+      string code PK
+      string name UK
+    }
+    USER_ROLES {
+      uuid user_id PK,FK
+      string role_code PK,FK
+      timestamptz assigned_at
+    }
+    REFRESH_SESSIONS {
+      uuid id PK
+      uuid user_id FK
+      uuid family_id
+      string token_hash UK
+      timestamptz created_at
+      timestamptz expires_at
+      timestamptz revoked_at
+      timestamptz rotated_at
+    }
+    AUDIT_EVENTS {
+      uuid id PK
+      uuid actor_id FK
+      uuid target_id
+      string action
+      string outcome
+      uuid request_id
+      timestamptz created_at
+    }
+```
+
+Migration `20261202_0001` seeds the three role definitions. A composite key prevents duplicate role assignments. Departments have a case-insensitive name index. The refresh-session family index and partial unique index keep one current token per family. The audit index supports chronological pages. An audit target is a generic resource ID, while `actor_id` references a user when one is known. The department foreign key prepares later document authorization against the caller's server-loaded department.
+
+### Authentication and permissions
+
+1. Login normalizes the email, applies process-local rate limits, and verifies an Argon2id hash. The API sets an opaque HttpOnly refresh cookie and returns a signed, short-lived JWT and the current profile.
+2. Protected requests send a Bearer JWT. The API verifies its signature, claims, session family, account status, and current role membership. Administrative mutations serialize through a transaction-scoped advisory lock before changes that could affect the active administrator count.
+3. Refresh locks the user and token row, invalidates the prior digest, and issues a new random token with the original family expiry. A rotated token used again revokes the family. Logout and account deactivation revoke server-side session state.
+4. The React provider holds the access token in memory and posts a refresh on reload. The routing guard, sidebar, and page search consume the server-provided permission set. The API remains the authorization boundary.
+
+| Capability | Employee | IT Engineer | Admin |
+| --- | --- | --- | --- |
+| Own profile, shared workspace, settings | Yes | Yes | Yes |
+| IT workflow, incident, and approval previews | — | Yes | Yes |
+| Administration previews | — | — | Yes |
+| User, status, and role changes | — | — | Yes |
+| Department directory and changes | — | — | Yes |
+| Security audit retrieval | — | — | Yes |
+
+### HTTP surface
+
+| Prefix | Routes |
+| --- | --- |
+| Operations | `GET /health`, `GET /ready` |
+| `/api/v1/auth` | `POST /login`, `POST /refresh`, `POST /logout`, `GET /me` |
+| `/api/v1/users` | `GET /`, `POST /`, `PATCH /{user_id}`, `PATCH /{user_id}/status`, `PUT /{user_id}/roles` |
+| `/api/v1/roles` | `GET` |
+| `/api/v1/departments` | `GET`, `POST`, `PATCH /{department_id}` |
+| `/api/v1/audit-logs` | `GET` |
+
+Collection routes accept bounded `limit` and `offset`. The user directory also supports `q`. Missing credentials and invalid sessions return 401, denied permissions return 403, conflicting updates return 409, and invalid input returns 422. The frontend adds `/login`, `/profile`, and `/departments` and connects the existing user and audit routes to the API.
+
 ## Phase 1 application shell
 
 ```mermaid

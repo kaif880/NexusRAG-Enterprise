@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Outlet, useLocation, useMatches } from 'react-router'
 import { IconButton } from '../../components/ui'
+import { SignOutButton } from '../../features/auth/AccessPages'
 import { BackendIndicator } from '../../features/health/BackendStatus'
-import { HealthProvider } from '../../features/health/HealthProvider'
 import { usePreferences } from '../../features/preferences/preferences'
 import type { AppModule } from '../modules'
 import { PageSearch } from './PageSearch'
@@ -11,7 +11,7 @@ import { DesktopSidebar, MobileDrawer } from './Sidebar'
 
 const desktopMedia = '(min-width: 62rem)'
 
-function ShellContent() {
+export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { preferences, setPreference } = usePreferences()
@@ -63,7 +63,7 @@ function ShellContent() {
       <MobileDrawer open={drawerOpen} onDismiss={() => setDrawerOpen(false)} />
 
       <div className="app-shell__body">
-        <header className="topbar">
+        <header className="topbar" aria-label="Workspace toolbar">
           <div className="topbar__start">
             <div className="mobile-nav-trigger">
               <IconButton icon={Menu} label="Open navigation" aria-controls="mobile-navigation"
@@ -85,6 +85,7 @@ function ShellContent() {
             <BackendIndicator announce={route?.id !== 'overview'} />
             <IconButton label={themeLabel} icon={preferences.theme === 'dark' ? Sun : Moon}
               onClick={() => setPreference('theme', preferences.theme === 'dark' ? 'light' : 'dark')} />
+            <SignOutButton compact />
           </div>
         </header>
         <main className="content" ref={contentRef} id="main-content" tabIndex={-1}>
@@ -94,8 +95,4 @@ function ShellContent() {
       <PageSearch open={searchOpen} onDismiss={() => setSearchOpen(false)} />
     </div>
   )
-}
-
-export function AppShell() {
-  return <HealthProvider><ShellContent /></HealthProvider>
 }

@@ -14,3 +14,9 @@
 - Keep credentials out of source, example configuration, browser bundles, logs, and test data. Preserve request ID correlation and sanitized error responses. Log operation metadata with the application logger.
 - Add tests for new behavior and regressions. Run `python -m pytest` using the project Python environment. From `frontend/`, run `npm run lint`, `npm test`, and `npm run build`. Run `scripts/smoke.ps1` with both local servers running when changing integration behavior.
 - Record architectural decisions in `docs/DECISIONS.md` when they affect service boundaries, contracts, dependencies, or deployment. Keep setup instructions synchronized with the commands that work.
+
+## Database and identity
+
+- Use PostgreSQL with psycopg, SQLAlchemy sessions, and checked-in Alembic revisions. Keep `/health` dependency-free and use `/ready` for database connectivity. Test migrations on fresh scratch databases from `NEXUSRAG_TEST_SERVER_URL` only. Database tests must never downgrade a database that contains project data.
+- Enforce permissions from current database state on every protected API call. Any administrator mutation and administrator initialization must take the same transaction-scoped PostgreSQL advisory lock before checking the last-admin invariant. Audit permission denials and successful mutations without logging credential or request-body data.
+- Keep access tokens in memory and refresh tokens in an HttpOnly cookie. Persist only refresh-token hashes on the server. Keep exact frontend origin and CSRF checks on cookie-authenticated writes, including login, rotation, and logout. Preserve the development loopback and production HTTPS distinction.

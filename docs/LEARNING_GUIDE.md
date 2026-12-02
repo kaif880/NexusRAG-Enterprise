@@ -31,6 +31,23 @@ Change the backend state while the frontend is open. Stop the API, click **Check
 | State and persistence | Reload after changing theme or sidebar mode. The provider restores validated preferences from local storage. Assistant drafts live in page state and disappear when the page is left. |
 | Explicit service states | Compare the working **Check again** action with the disabled **Send** action. The health feature has a live API contract. The assistant is a UI preview with clearly scoped local interactions. |
 
+## Database and identity concepts in Phase 2
+
+| Concept | What to explain |
+| --- | --- |
+| PostgreSQL | A relational database that stores typed rows and enforces constraints. Compare the process-only `/health` request with `/ready`, which opens a database connection. |
+| ORM | SQLAlchemy maps Python objects to tables. A request-scoped session loads records and groups pending changes before commit. |
+| Migration | A versioned database change. Alembic upgrades an empty database, seeds roles, and records the current revision. Downgrades are exercised only on scratch databases. |
+| Primary and foreign keys | A primary key identifies a row. A foreign key requires a referenced row to exist. The user-role assignment uses both IDs as a composite key to prevent duplicates. |
+| Normalization | Store each role and department once, then reference them. Renaming a department updates its single record. |
+| Indexing | An index speeds lookups at the cost of storage and extra work on writes. A unique index also prevents duplicates, such as two live tokens in one session family. |
+| Transaction | Changes succeed or roll back together. Deactivation, session revocation, and audit recording commit as one unit. An advisory lock serializes decisions that could remove the last active administrator. |
+| Password hashing | Argon2id uses a salt and intentionally costly computation. Login verifies a stored hash without storing or recovering the password itself. |
+| JWT | A signed set of claims with an expiry. The API also checks current session state, so a correctly signed token stops working when its session is revoked. |
+| Authentication and authorization | Authentication establishes who is calling. Authorization decides whether that caller can perform an operation. An employee can sign in, while the audit log requires a separate permission. |
+| RBAC | Roles grant permissions. FastAPI enforces the permission, while React uses the permission list to show useful navigation. |
+| CSRF | A browser may attach cookies when a hostile page causes a request. SameSite, exact origin validation, and the required custom header help reject unintended cookie-authenticated writes. |
+
 ## Concepts for later phases
 
 - **Retrieval-augmented generation.** Find relevant passages first, send them to a language model with the question, and cite the passages used. Retrieval quality and citation correctness can be measured separately.

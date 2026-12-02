@@ -1,0 +1,28 @@
+from enum import StrEnum
+
+
+class RoleCode(StrEnum):
+    ADMIN = "admin"
+    IT_ENGINEER = "it_engineer"
+    EMPLOYEE = "employee"
+
+
+class Permission(StrEnum):
+    WORKSPACE_ACCESS = "workspace:access"
+    IT_WORKSPACE = "it:workspace"
+    ADMINISTRATION_PREVIEW = "administration:preview"
+    USERS_MANAGE = "users:manage"
+    ROLES_ASSIGN = "roles:assign"
+    DEPARTMENTS_MANAGE = "departments:manage"
+    AUDIT_READ = "audit:read"
+
+
+ROLE_PERMISSIONS = {
+    RoleCode.EMPLOYEE: frozenset({Permission.WORKSPACE_ACCESS}),
+    RoleCode.IT_ENGINEER: frozenset({Permission.WORKSPACE_ACCESS, Permission.IT_WORKSPACE}),
+    RoleCode.ADMIN: frozenset(Permission),
+}
+
+
+def grant_permissions(roles: list[str]) -> set[Permission]:
+    return {permission for role in roles for permission in ROLE_PERMISSIONS.get(role, ())}

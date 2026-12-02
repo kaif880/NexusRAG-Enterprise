@@ -4,7 +4,8 @@ import { ArrowUpRight, Search, X } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { IconButton } from '../../components/ui'
-import { modules } from '../modules'
+import { useAuth } from '../../features/auth/auth'
+import { canOpenModule, modules } from '../modules'
 import type { AppModule } from '../modules'
 
 const resultId = (module: AppModule) => `page-search-option-${module.id}`
@@ -14,8 +15,11 @@ export function PageSearch({ open, onDismiss }: { open: boolean; onDismiss: () =
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
+  const { state } = useAuth()
   const terms = query.toLowerCase().trim().split(/\s+/)
-  const results = modules.filter(({ title, summary, section }) => {
+  const results = modules.filter((module) => {
+    if (state.kind !== 'authenticated' || !canOpenModule(module, state.user.permissions)) return false
+    const { title, summary, section } = module
     const searchable = `${title} ${summary} ${section}`.toLowerCase()
     return terms.every((term) => searchable.includes(term))
   })

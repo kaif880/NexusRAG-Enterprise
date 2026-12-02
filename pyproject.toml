@@ -2,3 +2,4 @@
 testpaths = ["tests/backend"]
 pythonpath = ["backend"]
 addopts = "--strict-config --strict-markers"
+markers = ["postgres: requires an isolated local PostgreSQL test server"]

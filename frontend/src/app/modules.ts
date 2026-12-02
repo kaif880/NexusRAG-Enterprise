@@ -1,6 +1,6 @@
 import {
-  Activity, BookOpen, ClipboardCheck, FlaskConical, LayoutGrid, MessageSquareText,
-  Search, Settings2, ShieldCheck, Ticket, UsersRound, Workflow,
+  Activity, BookOpen, Building2, ClipboardCheck, FlaskConical, LayoutGrid, MessageSquareText,
+  Search, Settings2, ShieldCheck, Ticket, UserRound, UsersRound, Workflow,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -43,14 +43,27 @@ export const modules = [
     summary: 'Inspect request traces, latency, usage, and model costs.',
     capabilities: ['Request and workflow traces', 'Latency and usage monitoring', 'Model cost reporting'] },
   { id: 'security', path: '/security', title: 'Security & Audit', section: 'Administration', icon: ShieldCheck,
-    summary: 'Review security policy, audit events, and operational access.',
-    capabilities: ['Access policies', 'Security and audit events', 'Review of tool actions'] },
+    summary: 'Review recorded security events and administrator changes.' },
   { id: 'users', path: '/users', title: 'User Management', section: 'Administration', icon: UsersRound,
-    summary: 'Manage users, role assignments, and resource access.',
-    capabilities: ['User directory', 'Role assignments', 'Permission review'] },
+    summary: 'Manage accounts, status, departments, and role assignments.' },
+  { id: 'departments', path: '/departments', title: 'Departments', section: 'Administration', icon: Building2,
+    summary: 'Manage organizational departments for user assignments.' },
+  { id: 'profile', path: '/profile', title: 'My profile', section: 'Administration', icon: UserRound,
+    summary: 'View your account and role assignments.' },
   { id: 'settings', path: '/settings', title: 'Settings', section: 'Administration', icon: Settings2,
     summary: 'Configure preferences for this browser.' },
 ] as const satisfies readonly ModuleDefinition[]
 
 export type AppModule = (typeof modules)[number]
 export type ModuleId = AppModule['id']
+
+const modulePermissions: Partial<Record<ModuleId, string>> = {
+  incidents: 'it:workspace', workflows: 'it:workspace', approvals: 'it:workspace',
+  evaluation: 'administration:preview', observability: 'administration:preview',
+  security: 'audit:read', users: 'users:manage', departments: 'departments:manage',
+}
+
+export function canOpenModule(module: AppModule, permissions: readonly string[]): boolean {
+  const required = modulePermissions[module.id] ?? 'workspace:access'
+  return permissions.includes(required)
+}

@@ -3,11 +3,17 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { PageHeading } from '../components/ui'
 import { AssistantPage } from '../features/assistant/AssistantPage'
+import { AccessDenied, AuthGate, LoginPage } from '../features/auth/AccessPages'
+import { useAuth } from '../features/auth/auth'
+import { AuditPage } from '../features/identity/AuditPage'
+import { DepartmentsPage } from '../features/identity/DepartmentsPage'
+import { ProfilePage } from '../features/identity/ProfilePage'
+import { UsersPage } from '../features/identity/UsersPage'
 import { KnowledgePage } from '../features/knowledge/KnowledgePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/preferences/SettingsPage'
 import { ModulePreview } from '../features/preview/ModulePreview'
-import { modules } from './modules'
+import { canOpenModule, modules } from './modules'
 import type { AppModule } from './modules'
 import { AppShell } from './shell/AppShell'
 
@@ -16,9 +22,15 @@ const readyPages = {
   assistant: AssistantPage,
   knowledge: KnowledgePage,
   settings: SettingsPage,
+  security: AuditPage,
+  users: UsersPage,
+  departments: DepartmentsPage,
+  profile: ProfilePage,
 }
 
-function modulePage(module: AppModule) {
+function ModulePage({ module }: { module: AppModule }) {
+  const { state } = useAuth()
+  if (state.kind !== 'authenticated' || !canOpenModule(module, state.user.permissions)) return <AccessDenied />
   if ('capabilities' in module) return <ModulePreview module={module} />
   const Page = readyPages[module.id]
   return <Page />
@@ -43,16 +55,17 @@ export function RouteError() {
 export const appRoutes: RouteObject[] = [
   {
     path: '/',
-    element: <AppShell />,
+    element: <AuthGate><AppShell /></AuthGate>,
     errorElement: <main className="content"><RouteError /></main>,
     children: [
       ...modules.map((module): RouteObject => ({
         ...(module.id === 'overview' ? { index: true } : { path: module.path }),
-        element: modulePage(module),
+        element: <ModulePage module={module} />,
         errorElement: <RouteError />,
         handle: module,
       })),
       { path: '*', element: <UnavailablePage missing /> },
     ],
   },
+  { path: '/login', element: <LoginPage />, errorElement: <main className="content"><RouteError /></main> },
 ]

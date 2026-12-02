@@ -1,8 +1,10 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
 
 SERVICE_NAME = "nexusrag-api"
 API_VERSION = "0.1.0"
@@ -20,6 +22,11 @@ class Settings(BaseSettings):
     cors_origins: tuple[AnyHttpUrl, ...] = (AnyHttpUrl("http://127.0.0.1:5173"),)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     expose_docs: bool = True
+    environment: Literal["development", "production"] = "development"
+    database_url: SecretStr | None = None
+    jwt_secret: SecretStr | None = None
+    access_ttl_seconds: int = Field(default=300, ge=1, le=900)
+    session_ttl_seconds: int = Field(default=604800, ge=60, le=2592000)
 
     @field_validator("cors_origins")
     @classmethod
@@ -35,3 +42,52 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("Each CORS entry must be an explicit HTTP(S) origin.")
         return origins
+
+    @model_validator(mode="after")
+    def validate_services(self) -> "Settings":
+        self.db_url()
+        if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value().encode()) < 32:
+            raise ValueError("NEXUSRAG_JWT_SECRET must contain at least 32 bytes.")
+        if self.environment == "production" and not self.auth_enabled:
+            raise ValueError("Production requires a database URL and JWT signing key.")
+        if self.auth_enabled and not self.cors_origins:
+            raise ValueError("Authentication requires an explicit frontend origin.")
+        if self.environment == "production" and any(origin.scheme != "https" for origin in self.cors_origins):
+            raise ValueError("Production frontend origins must use HTTPS.")
+        if self.auth_enabled and not self.secure_cookies and any(
+            origin.host not in {"127.0.0.1", "localhost", "[::1]"} for origin in self.cors_origins
+        ):
+            raise ValueError("Development authentication requires loopback frontend origins.")
+        return self
+
+    def db_url(self) -> URL | None:
+        if self.database_url is None:
+            return None
+        try:
+            url = make_url(self.database_url.get_secret_value())
+        except (ArgumentError, ValueError):
+            raise ValueError("NEXUSRAG_DATABASE_URL must be a PostgreSQL URL.") from None
+        if url.drivername != "postgresql+psycopg" or not url.database or not url.host:
+            raise ValueError("Use postgresql+psycopg with a database name and host.")
+        return url
+
+    @property
+    def auth_enabled(self) -> bool:
+        return self.database_url is not None and self.jwt_secret is not None
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def cookie_name(self) -> str:
+        return "__Secure-nexusrag_refresh" if self.secure_cookies else "nexusrag_refresh"
+
+    @property
+    def frontend_origins(self) -> list[str]:
+        return [str(origin).removesuffix("/") for origin in self.cors_origins]
+
+    def signing_key(self) -> str:
+        if self.jwt_secret is None:
+            raise RuntimeError("JWT signing key is unavailable.")
+        return self.jwt_secret.get_secret_value()

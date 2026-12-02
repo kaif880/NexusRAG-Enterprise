@@ -31,3 +31,15 @@ Use CSS custom properties for palette, spacing, and state colors. Store only val
 ## 008 · Previews disclose service availability
 
 Expose module URLs now so navigation and layout can be reviewed independently of backend development. Mark previews visibly, use meaningful empty states, and disable operations that require a missing service. Keep the assistant's draft in page memory and share the real FastAPI liveness result between the topbar and Overview.
+
+## 009 · PostgreSQL owns identity integrity
+
+Use SQLAlchemy sessions over psycopg and version the PostgreSQL schema with Alembic. Foreign keys and unique indexes enforce membership and session integrity in the database. Keep the pgvector-enabled Compose image and introduce the extension migration when a later schema needs vector columns. Separate liveness from database readiness so operators can distinguish a running API from a usable connection.
+
+## 010 · Server-side session families with a memory-only access token
+
+Use a five-minute access JWT and a rotating opaque refresh cookie with a seven-day absolute default lifetime. Hash refresh tokens before storage, revoke a family on reuse, and check current account, roles, and session state for Bearer requests. This gives logout and account deactivation immediate server-side effect for subsequent requests.
+
+## 011 · Serialize administrator changes
+
+Take the same PostgreSQL advisory transaction lock for administrator API writes and interactive bootstrap. Check current privileges after acquiring it and refuse a role or status change that would leave zero active administrators. Write the audit event in the mutation transaction.

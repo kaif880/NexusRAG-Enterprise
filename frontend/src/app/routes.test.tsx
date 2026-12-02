@@ -2,12 +2,25 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext } from '../features/auth/auth'
+import type { AuthContextValue } from '../features/auth/auth'
+import { HealthProvider } from '../features/health/HealthProvider'
 import { PreferencesProvider } from '../features/preferences/PreferencesProvider'
 import { preferencesKey } from '../features/preferences/preferences'
 import { modules } from './modules'
 import { appRoutes, RouteError } from './routes'
 
 const health = { status: 'ok', service: 'nexusrag-api', version: '0.1.0' }
+const admin: AuthContextValue = {
+  state: { kind: 'authenticated', user: {
+    id: 'test-admin', display_name: 'Route Test Admin', email: 'routes@example.com', is_active: true,
+    department_id: null, department_name: null, roles: ['admin'],
+    permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read',
+      'users:manage', 'roles:assign', 'departments:manage'],
+  } },
+  retry: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), refreshProfile: vi.fn(),
+  request: async <T,>(path: string) => (path === '/roles' ? [] : { items: [], total: 0, offset: 0, limit: 20 }) as T,
+}
 const dialogs = {
   showModal(this: HTMLDialogElement) { this.setAttribute('open', '') },
   close(this: HTMLDialogElement) { this.removeAttribute('open') },
@@ -15,7 +28,9 @@ const dialogs = {
 
 function renderApp(pathname = '/', routes = appRoutes) {
   const router = createMemoryRouter(routes, { initialEntries: [pathname] })
-  const view = render(<PreferencesProvider><RouterProvider router={router} /></PreferencesProvider>)
+  const view = render(<PreferencesProvider><HealthProvider>
+    <AuthContext.Provider value={admin}><RouterProvider router={router} /></AuthContext.Provider>
+  </HealthProvider></PreferencesProvider>)
   return { ...view, router }
 }
 
@@ -91,7 +106,7 @@ describe('navigation interactions', () => {
     const input = dialog.getByRole('combobox')
     expect(document.activeElement).toBe(input)
     fireEvent.change(input, { target: { value: 'administration' } })
-    expect(dialog.getAllByRole('option')).toHaveLength(5)
+    expect(dialog.getAllByRole('option')).toHaveLength(7)
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(dialog.getByRole('option', { name: /Observability/, selected: true })).toBeTruthy()
     fireEvent.keyDown(input, { key: 'Enter' })

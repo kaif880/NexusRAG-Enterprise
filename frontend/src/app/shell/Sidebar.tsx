@@ -2,7 +2,8 @@ import { Layers3, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Hint, IconButton } from '../../components/ui'
-import { modules, sections } from '../modules'
+import { useAuth } from '../../features/auth/auth'
+import { canOpenModule, modules, sections } from '../modules'
 
 function Brand({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -14,13 +15,15 @@ function Brand({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+  const { state } = useAuth()
+  const allowed = state.kind === 'authenticated' ? modules.filter((module) => canOpenModule(module, state.user.permissions)) : []
   return (
     <nav className="sidebar-nav" aria-label="Main navigation">
       {sections.map((section) => (
         <div className="sidebar-group" key={section}>
           <p className="sidebar-group__heading">{section}</p>
           <ul>
-            {modules.filter((module) => module.section === section).map(({ icon: Icon, id, path, title }) => {
+            {allowed.filter((module) => module.section === section).map(({ icon: Icon, id, path, title }) => {
               const link = (
                 <NavLink to={path} end={id === 'overview'} className="sidebar-link" aria-label={title}
                   onClick={onNavigate}>

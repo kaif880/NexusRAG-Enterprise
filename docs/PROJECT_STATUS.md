@@ -1,8 +1,44 @@
 # Project status
 
-**Phase 1 complete · 2 December 2026**
+**Phase 2 complete on portable PostgreSQL · 2 December 2026**
 
-Phase 1 adds the enterprise application shell and 12 routes. It preserves the Phase 0 FastAPI service, validated API client, and network configuration. The local Phase 0 baseline is commit `5f66d21`. Phase 2 is pending. See the [roadmap](ROADMAP.md) for later phases.
+Phase 2 adds the PostgreSQL identity schema, secure session flow, role authorization, user and department administration, and an audit view. Phase 1 was committed locally as `9458b95` after the reviewed baseline passed 9 backend and 25 frontend tests. Phase 3 remains pending. See the [roadmap](ROADMAP.md).
+
+## Phase 2 database and migration verification
+
+| Check | Actual result |
+| --- | --- |
+| Windows environment | Python `3.13.18`, pip `26.3`, Node `22.19.0`. Docker CLI `29.10.1` and Compose `v5.8.1` responded. The Docker service was stopped and its daemon pipe unavailable. Initial inspection found no local PostgreSQL service, executables, or application database variables. |
+| PostgreSQL fallback | Verified and extracted a portable PostgreSQL `17.12` distribution inside `.local/postgres17`. Started a new SCRAM-authenticated cluster at `127.0.0.1:55432`. No system install was needed. |
+| Compose and pgvector | `docker compose -f infrastructure/compose.yaml config --quiet` passed with the existing Docker client configuration permission warning. The Compose image includes pgvector. The portable verification server confirmed the extension was unavailable, and container runtime verification remains pending. |
+| Migration correctness | Applied revision `20261202_0001` to scratch databases and ran `upgrade head → downgrade base → upgrade head` with Alembic. Verified role seeding, empty schema after downgrade apart from Alembic's version table, and `command.check` against the ORM metadata. |
+| Local development data | Applied `upgrade head` and verified `current` on the dedicated local development database. Generated settings are in ignored `backend/.env`. The development database is ready for interactive first-admin creation. |
+| Test isolation | Integration tests created UUID-named scratch databases via the local maintenance connection and removed only the databases they created. Browser verification used separate fresh databases with distinct owner roles. |
+
+## Phase 2 application verification
+
+| Check | Actual result |
+| --- | --- |
+| Backend | `.venv\Scripts\python.exe -m pytest -p no:cacheprovider` ran **25 tests** against the portable cluster, including 12 isolated PostgreSQL cases. Coverage includes readiness, migrations, Argon2id, valid and invalid login, JWT and session expiry, session rotation and replay, logout, disabled accounts, authorization and escalation, concurrent last-admin protection, origin checks, rate limiting, and audit correlation. |
+| Frontend | `npm.cmd test` ran **31 tests**. `npm.cmd run lint`, `npm.cmd run typecheck`, and `npm.cmd run build` passed. |
+| Browser | Chrome `158.0.8127.107` on real FastAPI and PostgreSQL verified guest redirect and original-route return, admin sign-in, HttpOnly refresh rotation on reload, user and department writes, role changes, deactivate/reactivate, audit entries, logout, IT Engineer navigation, direct admin-route denial, and the revoked-session state. The flow exercised desktop and mobile views. |
+| Developer inspection | `pip check` passed. Git ignores generated and secret paths, including `.local`, `.venv`, `backend/.env`, `frontend/node_modules`, and `frontend/dist`. |
+
+The browser harness used generated credentials and ran the interactive initializer path with test input against its separate database. Captures are under `.local/screenshots/phase-2/`. Expected 401 responses occurred during guest restoration and revocation. Chrome recorded no unexpected console errors.
+
+### Administrator initializer follow-up
+
+The configured PostgreSQL 17.12 server responded on loopback port `55432` and matched Alembic head `20261202_0001` in a read-only check. The old initializer's broad error handler hid a `UnicodeEncodeError` when Windows hidden password input returned a supplementary character as two UTF-16 code units. It used the same message for rejected account fields. The initializer now decodes the console password before validation and prints separate input, configuration, and database diagnostics with fixed text.
+
+The new PostgreSQL regression reproduced the original message on a scratch database before the fix. After the fix, it verified the missing-migration diagnostic, successful initialization and sign-in with the same Unicode character, Argon2id storage, the audit event, and the second-admin guard. All 33 backend tests passed using disposable PostgreSQL databases for the integration tests.
+
+## Phase 2 file inventory
+
+- Database and migrations under `backend/alembic.ini`, `backend/migrations/`, `backend/nexusrag/models/`, and `backend/nexusrag/repositories/`. The pinned backend dependencies are in `backend/requirements.txt`.
+- Backend identity under `backend/nexusrag/{api,schemas,security,services}/`, with the app factory, interactive `cli.py`, shared `errors.py`, and typed settings updated or added in the same package.
+- Browser identity under `frontend/src/features/{auth,identity}/`. Updated the router, shell navigation and search, overview links, shared API client, and style imports.
+- Added `infrastructure/compose.yaml`, PostgreSQL and identity tests in `tests/backend/`, and session-flow tests beside the frontend provider. Updated `pyproject.toml` and the existing route regression tests.
+- Updated `README.md`, `AGENTS.md`, `infrastructure/README.md`, the database configuration example, and `docs/{PROJECT_STATUS,ARCHITECTURE,ROADMAP,DECISIONS,SECURITY,LEARNING_GUIDE}.md`.
 
 ## Phase 1 delivery
 
@@ -84,8 +120,8 @@ The local browser check ran with `node .local/verify-phase1.mjs`. Screenshots ar
 
 ## Pending work and limitations
 
-- The health endpoint checks the FastAPI process. Database readiness checks and persistent services are planned for the identity and data phase.
+- The health endpoint checks the FastAPI process. `/ready` checks database connectivity. Apply Alembic migrations separately before signing in.
 - The UI checks on initial load and on explicit refresh or retry. Interactive Swagger UI uses a public CDN for its assets, while the OpenAPI JSON is local.
 - The repository defines Windows and Linux GitHub Actions jobs. Verification ran on the local Windows host. Hosted workflow execution remains pending because the repository has stayed local.
-- Global search indexes page names and descriptions. Document search, identity and role access, ingestion, AI responses, ticket operations, approval execution, and telemetry require future services.
+- Global search indexes authorized page names and descriptions. Document search, ingestion, AI responses, ticket operations, approval execution, and telemetry require future services.
 - Hosted production needs an SPA fallback for deep links. Browser checks used local Chrome and targeted keyboard and accessibility tree checks.

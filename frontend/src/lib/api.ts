@@ -7,7 +7,7 @@ export interface BackendHealth {
   version: string
 }
 
-function healthUrl(): URL {
+function apiUrl(path: string): URL {
   const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_BASE_URL
   const url = new URL(baseUrl)
 
@@ -18,8 +18,47 @@ function healthUrl(): URL {
     throw new Error('VITE_API_BASE_URL must be an HTTP(S) URL without credentials, query or fragment.')
   }
 
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}/health`
+  const endpoint = new URL(path, url.origin)
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}${endpoint.pathname}`
+  url.search = endpoint.search
   return url
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+  json?: unknown
+  token?: string
+  cookie?: boolean
+  signal?: AbortSignal
+}
+
+export class ApiRequestError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) { super(message) }
+}
+
+export function errorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiRequestError ? error.message : fallback
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json' })
+  if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
+  if (options.cookie) headers.set('X-CSRF-Protection', '1')
+  if (options.json !== undefined) headers.set('Content-Type', 'application/json')
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const response = await fetch(apiUrl(`/api/v1${path}`), {
+    method: options.method ?? 'GET', headers, cache: 'no-store',
+    credentials: options.cookie ? 'include' : 'omit',
+    body: options.json === undefined ? undefined : JSON.stringify(options.json),
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+  })
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null)
+    const error = body && typeof body === 'object' ? body as { code?: unknown; message?: unknown } : {}
+    throw new ApiRequestError(response.status, typeof error.code === 'string' ? error.code : 'request_failed',
+      typeof error.message === 'string' ? error.message : 'The request could not be completed.')
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 function isBackendHealth(body: unknown): body is BackendHealth {
@@ -33,7 +72,7 @@ function isBackendHealth(body: unknown): body is BackendHealth {
 
 export const api = {
   async getHealth(signal: AbortSignal): Promise<BackendHealth> {
-    const response = await fetch(healthUrl(), {
+    const response = await fetch(apiUrl('/health'), {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
       credentials: 'omit',
