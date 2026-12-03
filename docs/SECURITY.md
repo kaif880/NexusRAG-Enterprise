@@ -64,3 +64,8 @@ The application uses a native browser lock where available to serialize cookie o
 Apply authenticated authorization to API and retrieval operations. Scope records and documents to the current user or tenant. Restrict OpenAPI exposure with `NEXUSRAG_EXPOSE_DOCS=false` where appropriate. Terminate HTTPS at trusted infrastructure and verify deployment settings before external exposure. Use harmless data in portfolio demos.
 
 Treat uploaded and retrieved text as untrusted data. Future tools should expose narrow, validated actions, use limited credentials, and require human approval for impactful changes. Recheck authorization when an approved action is executed and write an audit event linked to the request.
+## Phase 6B private MCP boundary
+
+Tool schemas accept queries, result limits, and document or collection identifiers. Identity, permissions, database configuration, and the executable are supplied by the trusted API launcher outside the protocol arguments. The worker accepts only the configured numeric-loopback PostgreSQL connection, uses read-only transactions for tool data access, and writes sanitized audit records separately. Lookup reports metadata for authorized documents. Health reports readiness without hostnames, database details, or credentials.
+
+The fixed tool catalog provides no command, filesystem, arbitrary SQL, or HTTP capability. The worker uses inherited stdio pipes and exposes no listening socket. A local OS user able to inspect or impersonate the parent process is outside this boundary. The launch environment is not an OS sandbox. Request metadata logs and audit rows omit queries, document text, tokens, and tool payloads.

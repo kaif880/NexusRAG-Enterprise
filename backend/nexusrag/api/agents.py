@@ -3,13 +3,16 @@ from typing import Annotated
 from anyio import fail_after
 from fastapi import APIRouter, Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 from starlette.requests import ClientDisconnect
 
 from nexusrag.api.dependencies import AuthSettings, bearer, get_current_user, request_id
 from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
+from nexusrag.mcp_client import LocalMcpClient
 from nexusrag.schemas.agents import AgentRequest, AgentResponse
+from nexusrag.schemas.mcp import LocalBinding
+from nexusrag.security.credentials import read_access_token
 from nexusrag.services.agent_tools import AgentTools
 from nexusrag.services.agents import run_agent
 from nexusrag.services.authentication import unauthorized
@@ -49,10 +52,22 @@ async def run(
     database = state.database
     if database is None:
         raise ApiError(503, "database_unavailable", "The database is unavailable.")
+    principal = read_access_token(settings, credentials.credentials) if credentials else None
+    if principal is None:
+        raise unauthorized()
+    user_id, family_id = principal
+    correlation = request_id(request)
+    url = database.engine.url
+    if url.host not in {"127.0.0.1", "::1"} or url.query:
+        raise ApiError(503, "mcp_database_unavailable", "The local tool requires a loopback database.")
     tools = AgentTools(
         database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
-        request_id=request_id(request), model=state.embedding_model, provider=state.answer_provider,
+        request_id=correlation, model=state.embedding_model, provider=state.answer_provider,
         embeddings_enabled=settings.embeddings_enabled,
+        mcp=LocalMcpClient(LocalBinding(
+            database_url=SecretStr(url.render_as_string(hide_password=False)),
+            user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
+        )),
     )
     return await while_connected(
         request, lambda: run_agent(body, tools, settings.agent_timeout_seconds),

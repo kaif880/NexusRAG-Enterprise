@@ -11,15 +11,17 @@ from sqlalchemy.orm import Session
 
 from nexusrag.embeddings.model import EmbeddingModel
 from nexusrag.errors import ApiError
+from nexusrag.mcp_client import LocalMcpClient
 from nexusrag.models.identity import User
 from nexusrag.repositories.database import Database
+from nexusrag.repositories.document_queries import published_chunks
 from nexusrag.repositories.embedding_queries import database_ready
 from nexusrag.schemas.agents import AgentAction, AgentRequest, AgentResult, GroundedResult, RetrievalResult
 from nexusrag.schemas.answers import AnswerQuery
-from nexusrag.schemas.embeddings import SemanticQuery
+from nexusrag.schemas.mcp import SearchArguments
 from nexusrag.security.permissions import Permission, grant_permissions
 from nexusrag.services.answer_provider import AnswerProvider
-from nexusrag.services.answers import answer_from_sources, retrieve_sources, validate_citations
+from nexusrag.services.answers import answer_from_sources, answer_question, collect_sources, validate_citations
 from nexusrag.services.audit import record_event
 from nexusrag.services.retrieval import semantic_search
 
@@ -36,6 +38,7 @@ class AgentTools:
     model: EmbeddingModel
     provider: AnswerProvider | None
     embeddings_enabled: bool
+    mcp: LocalMcpClient | None = None
 
     def authorize_read(self, db: Session) -> User:
         db.expire_all()
@@ -70,18 +73,23 @@ class AgentTools:
         if not self.embeddings_enabled or not database_ready(db):
             raise ApiError(503, "embedding_index_unavailable", "The embedding index is unavailable.")
 
+    async def search(self, query: SearchArguments):
+        def retrieve(db: Session, actor: User):
+            self.require_index(db)
+            return semantic_search(db, actor.id, query, self.model, reauthorize=lambda: self.authorize_read(db),
+                                   per_version=query.distinct_versions)
+
+        return await self.read(retrieve)
+
     async def run(self, action: AgentAction, request: AgentRequest) -> AgentResult:
         if action != request.action:
             raise ApiError(422, "unsupported_agent_action", "Choose a supported read-only action.")
         filters = {"collection_id": request.collection_id, "document_id": request.document_id}
+        if self.mcp is None:
+            raise ApiError(503, "mcp_unavailable", "The local tool is unavailable.")
+        client = self.mcp
         if action == "retrieve":
-            query = SemanticQuery(query=request.query, top_k=5, **filters)
-
-            def retrieve(db: Session, actor: User):
-                self.require_index(db)
-                return semantic_search(db, actor.id, query, self.model, reauthorize=lambda: self.authorize_read(db))
-
-            return RetrievalResult(data=await self.read(retrieve))
+            return RetrievalResult(data=await client.call("knowledge_search", SearchArguments(query=request.query, **filters)))
 
         if action != "answer":
             raise ApiError(422, "unsupported_agent_action", "Choose a supported read-only action.")
@@ -91,12 +99,23 @@ class AgentTools:
             await self.read(lambda db, actor: None)
             raise ApiError(503, "answer_provider_disabled", "Local answer generation is disabled.")
 
-        def prepare(db: Session, actor: User):
-            self.require_index(db)
-            return retrieve_sources(db, actor, query, self.model, reauthorize=lambda: self.authorize_read(db))
-
         async def retrieve_evidence():
-            return await self.read(prepare)
+            question, blocked = answer_question(query.question)
+            if blocked:
+                await self.read(lambda db, actor: None)
+                return question, {}
+            result = await client.call("knowledge_search", SearchArguments(
+                query=question, top_k=4, distinct_versions=True, **filters,
+            ))
+            current = await self.read(lambda db, actor: published_chunks(
+                db, actor, [hit.chunk_id for hit in result.results],
+            ))
+            return question, collect_sources(
+                hit.model_dump() for hit in result.results
+                if (row := current.get(hit.chunk_id)) is not None
+                and row["version_id"] == hit.version_id and row["document_id"] == hit.document_id
+                and row["text"][hit.start_offset:hit.end_offset] == hit.excerpt
+            )
 
         async def verify(sources, completion):
             return await self.read(lambda db, actor: validate_citations(db, sources, completion, lambda: actor))

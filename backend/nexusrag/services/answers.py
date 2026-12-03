@@ -1,10 +1,9 @@
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from time import perf_counter
 
 from pydantic import ValidationError
-from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -31,19 +30,30 @@ INJECTION_MARKERS = re.compile(
 )
 CONTEXT_LIMIT = 1800
 SOURCE_LIMIT = 600
-Sources = dict[int, tuple[RowMapping, str]]
+Sources = dict[int, tuple[Mapping, str]]
+
+
+def answer_question(value: str) -> tuple[str, bool]:
+    question = normalized_query(value)
+    return question, bool(INJECTION_MARKERS.search(question))
 
 
 def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model, *, reauthorize=None) -> tuple[str, Sources]:
-    question = normalized_query(body.question)
-    if INJECTION_MARKERS.search(question):
+    question, blocked = answer_question(body.question)
+    if blocked:
         return question, {}
     vector = encode_query(model, question)
     actor = reauthorize() if reauthorize else current_search_actor(db, actor.id)
     rows = db.execute(ranking_statement(
         actor, vector, 4, body.collection_id, body.document_id, per_version=True,
     )).mappings()
-    sources = {}
+    sources = collect_sources(rows)
+    db.rollback()
+    return question, sources
+
+
+def collect_sources(rows: Iterable[Mapping]) -> Sources:
+    sources: Sources = {}
     remaining = CONTEXT_LIMIT
     for row in rows:
         text = row["excerpt"]
@@ -54,8 +64,7 @@ def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model, *, reau
             break
         sources[len(sources) + 1] = (row, excerpt)
         remaining -= len(excerpt)
-    db.rollback()
-    return question, sources
+    return sources
 
 
 async def generate_answer(

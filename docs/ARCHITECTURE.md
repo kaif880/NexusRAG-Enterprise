@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 6B private MCP tools
+
+The graph retrieves knowledge through the official Python SDK's stdio client. The API checks the signed bearer token and binds its user and session family to a short-lived child process through private launch configuration. The child rechecks current session and document permissions and executes the existing retrieval and document lookup services. Its catalog contains `knowledge_search`, `document_lookup`, and `service_health`.
+
+One MCP subprocess runs at a time per API process. Each call initializes, verifies discovery, dispatches one typed tool invocation, and closes the worker. The child uses one embedding thread. Search results are limited to five hits and responses to 32 KiB of structured data. The tool deadline is 25 seconds and the client deadline is 30 seconds, plus SDK teardown time within the agent flow. Answer orchestration and local generation remain in the API. The API verifies current access and text spans before supplying MCP passages to the model and revalidates citations after generation.
+
 ## Phase 6A read-only agent orchestration
 
 The authenticated `POST /api/v1/agents/run` endpoint executes an in-memory LangGraph state machine. A typed request explicitly chooses `retrieve` or `answer`. The graph runs the route step and one tool step, then ends. Both application steps and graph recursion are bounded. The model cannot select tools. Retrieval uses exact MiniLM search. Answer generation uses the existing Ollama provider at most once and can end without inference when there is no accessible evidence.

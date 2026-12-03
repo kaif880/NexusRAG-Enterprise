@@ -106,10 +106,12 @@ def stats(db: Session, actor: User) -> DocumentStats:
     return DocumentStats(documents=total, ready=ready, processing=recent, failed=failed)
 
 
-def details(db: Session, actor: User, document_id: UUID, request_id: UUID):
+def details(db: Session, actor: User, document_id: UUID, request_id: UUID, *, audit_denial: bool = True):
     row = db.execute(queries.document_rows(actor).where(Document.id == document_id)).one_or_none()
     if row is None:
-        queries.denied(db, actor, request_id, document_id)
+        if audit_denial:
+            queries.denied(db, actor, request_id, document_id)
+        raise ApiError(404, "document_resource_not_found", "The requested document resource was not found.")
     return queries.document_view(row, actor)
 
 

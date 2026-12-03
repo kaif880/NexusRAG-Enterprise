@@ -1,21 +1,19 @@
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from nexusrag.config.settings import Settings
 from nexusrag.errors import ApiError
-from nexusrag.models.identity import RefreshSession, User
+from nexusrag.models.identity import User
 from nexusrag.repositories.database import Database
 from nexusrag.security.credentials import read_access_token
 from nexusrag.security.permissions import Permission, grant_permissions
 from nexusrag.services.audit import record_event
-from nexusrag.services.authentication import unauthorized
+from nexusrag.services.authentication import unauthorized, user_for_session
 from nexusrag.services.identity import load_user, lock_admin_changes
 
 bearer = HTTPBearer(auto_error=False)
@@ -61,17 +59,7 @@ def get_current_user(
     decoded = read_access_token(settings, credentials.credentials) if credentials else None
     if decoded is None:
         raise unauthorized()
-    user_id, family_id = decoded
-    user = load_user(db, user_id)
-    if user is None or not user.is_active:
-        raise unauthorized()
-    active_session = db.scalar(select(exists().where(
-        RefreshSession.family_id == family_id, RefreshSession.user_id == user_id,
-        RefreshSession.revoked_at.is_(None), RefreshSession.expires_at > datetime.now(UTC),
-    )))
-    if not active_session:
-        raise unauthorized()
-    return user
+    return user_for_session(db, *decoded)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

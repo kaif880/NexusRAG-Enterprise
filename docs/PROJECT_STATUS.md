@@ -1,8 +1,14 @@
 # Project status
 
-**Phase 6A read-only agent orchestration verified on Windows · 3 December 2026**
+**Phase 6B private MCP transport verified on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 6B secure local MCP
+
+Phase 6A was secret-scanned and checkpointed locally as `eb943d1`. The official MCP Python SDK `2.3.0` runs a private stdio worker for knowledge search, document metadata, and sanitized health. The authenticated graph invokes retrieval through that worker. The launcher binds verified session identifiers outside the tool messages. The worker rechecks active sessions and document permissions and records sanitized outcomes for dispatched tools.
+
+**15 focused tests passed** against disposable PostgreSQL databases. Tests exercised real stdio initialization, tool discovery, metadata and health execution, invalid arguments including a spoofed identity, forbidden document access, timeout, and worker startup failure. The authenticated graph retrieved through MCP with the cached MiniLM model. Its answer regression used a deterministic provider. The real protocol test took **11.51 seconds** and the multi-request authenticated graph regression took **46.13 seconds**, including subprocess startup and teardown. These are test durations. The worker is limited to one subprocess per API process, one embedding thread, five search hits, and 32 KiB per structured response. Peak memory was not measured. Linux and hosted CI verification remain pending. [MCP security boundary](SECURITY.md#phase-6b-private-mcp-boundary)
 
 ## Phase 6A read-only agent orchestration
 

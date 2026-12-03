@@ -2,7 +2,7 @@ from time import perf_counter
 
 from nexusrag.embeddings.model import EmbeddingFailure, normalize_query
 from nexusrag.errors import ApiError
-from nexusrag.repositories.embedding_queries import search_passages
+from nexusrag.repositories.embedding_queries import ranking_statement, search_passages
 from nexusrag.repositories.hybrid_queries import search_hybrid, search_keyword
 from nexusrag.schemas.embeddings import RankedHit, SemanticHit, SemanticQuery, SemanticResults
 from nexusrag.services.authentication import unauthorized
@@ -35,11 +35,15 @@ def current_search_actor(db, user_id):
     return actor
 
 
-def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None) -> SemanticResults:
+def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None, per_version=False) -> SemanticResults:
     start = perf_counter()
     vector = encode_query(model, normalized_query(body.query))
     actor = reauthorize() if reauthorize else current_search_actor(db, user_id)
-    rows = search_passages(db, actor, vector, body.top_k, body.collection_id, body.document_id)
+    rows = (
+        db.execute(ranking_statement(actor, vector, body.top_k, body.collection_id, body.document_id,
+                                     per_version=True)).mappings()
+        if per_version else search_passages(db, actor, vector, body.top_k, body.collection_id, body.document_id)
+    )
     results = []
     for row in rows:
         values = dict(row)

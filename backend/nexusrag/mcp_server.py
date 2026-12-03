@@ -1,0 +1,115 @@
+"""Private request-scoped MCP worker. Only the fixed local launcher supplies its binding."""
+
+import os
+from threading import BoundedSemaphore
+
+import anyio
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+
+from nexusrag.config.settings import Settings
+from nexusrag.embeddings.model import EmbeddingModel
+from nexusrag.errors import ApiError
+from nexusrag.models.identity import User
+from nexusrag.repositories.database import Database
+from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, DocumentLookup, LocalBinding, ToolHealth
+from nexusrag.services.agent_tools import AgentTools
+from nexusrag.services.audit import record_event
+from nexusrag.services.authentication import user_for_session
+from nexusrag.services.documents import details
+
+
+def failure(status: int) -> types.CallToolResult:
+    return types.CallToolResult(content=[], is_error=True, structured_content={"status": status})
+
+
+def create_server(tools: AgentTools, user_id):
+    slot = BoundedSemaphore(1)
+
+    async def list_tools(ctx, params):
+        return types.ListToolsResult(tools=[
+            types.Tool(name=name, input_schema=inputs.model_json_schema(),
+                       output_schema=output.model_json_schema(),
+                       annotations=types.ToolAnnotations(read_only_hint=True, open_world_hint=False))
+            for name, (inputs, output) in TOOL_SCHEMAS.items()
+        ])
+
+    def audit(name, outcome):
+        with tools.database.sessions() as db:
+            db.execute(text("SET LOCAL statement_timeout = '5s'"))
+            actor = db.get(User, user_id)
+            record_event(db, tools.request_id, f"mcp_{name}", outcome, actor_id=actor.id if actor else None)
+            db.commit()
+
+    async def call_tool(ctx, params):
+        name = params.name
+        if name not in TOOL_SCHEMAS:
+            return failure(422)
+        try:
+            args = TOOL_SCHEMAS[name][0].model_validate(params.arguments or {})
+        except ValueError:
+            return failure(422)
+        if not slot.acquire(blocking=False):
+            return failure(503)
+        try:
+            outcome = "failure"
+            try:
+                with anyio.fail_after(25):
+                    if name == "knowledge_search":
+                        result = await tools.search(args)
+                    elif name == "document_lookup":
+                        def lookup(db, actor):
+                            item = details(db, actor, args.document_id, tools.request_id, audit_denial=False)
+                            return DocumentLookup(document_id=item.id, title=item.title, collection_id=item.collection_id,
+                                                  current_version_id=item.current_version_id)
+
+                        result = await tools.read(lookup)
+                    else:
+                        result = await tools.read(lambda db, actor: ToolHealth(status="ready"))
+                    if len(result.model_dump_json().encode("utf-8")) > MAX_RESULT_BYTES:
+                        raise ApiError(503, "mcp_result_limit", "The tool result was too large.")
+                response = types.CallToolResult(content=[], structured_content=result.model_dump(mode="json"))
+                outcome = "success"
+            except TimeoutError:
+                response = failure(504)
+            except ApiError as error:
+                outcome = "denied" if error.status in {401, 403, 404} else "failure"
+                response = failure(error.status if error.status in {401, 403, 404, 422, 503, 504} else 503)
+            except Exception:
+                response = failure(503)
+            try:
+                await anyio.to_thread.run_sync(audit, name, outcome, abandon_on_cancel=True)
+            except Exception:
+                return failure(503)
+            return response
+        finally:
+            slot.release()
+
+    return Server("nexusrag-read-only", on_list_tools=list_tools, on_call_tool=call_tool)
+
+
+async def main():
+    binding = LocalBinding.model_validate_json(os.environ.pop(BINDING_ENV, ""))
+    url = make_url(binding.database_url.get_secret_value())
+    if url.drivername != "postgresql+psycopg" or url.host not in {"127.0.0.1", "::1"} or url.query:
+        raise ValueError("The local worker requires a loopback PostgreSQL configuration.")
+    database = Database(url)
+    try:
+        tools = AgentTools(database, lambda db: user_for_session(db, binding.user_id, binding.family_id),
+                           binding.request_id, EmbeddingModel(Settings(_env_file=None, embedding_threads=1)),
+                           None, binding.embeddings_enabled)
+        server = create_server(tools, binding.user_id)
+        async with stdio_server() as (read, write):
+            await server.run(read, write, server.create_initialization_options())
+    finally:
+        database.close()
+
+
+if __name__ == "__main__":
+    try:
+        anyio.run(main)
+    except Exception:
+        raise SystemExit(1) from None
