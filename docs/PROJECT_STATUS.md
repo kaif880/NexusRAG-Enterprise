@@ -1,8 +1,14 @@
 # Project status
 
-**Phase 5C verified in Chrome with the local model · 3 December 2026**
+**Phase 5D retrieval and deterministic evaluation verified · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 5D retrieval and RAG evaluation
+
+Phase 5C is checkpointed locally as `b6f3127` after secret scans. A matched retrieval run on one disposable pgvector database compared all three modes on 32 queries. Recall@1 was **96% semantic**, **84% hybrid**, and **80% keyword**, with zero labeled forbidden hits across modes. Semantic remains the default. The deterministic answer harness passed **7 of 7** cases and **15 targeted tests** passed, including authorization and citation regressions. Cross-encoder reranking remains disabled pending approved weights and a CPU measurement. [Evaluation and reproducibility](RAG_EVALUATION_PHASE5D.md)
+
+The initial Gemma trial was interrupted by the memory guard. Both retries stopped at preflight for insufficient available memory, including after the approved application-only pause. The application restarted and passed smoke. Phase 5D cold and warm timings and real-model quality scores remain pending. Development and rollback PostgreSQL revisions and the protected backup checksums were reverified. Linux disposable PostgreSQL and MiniLM verification, hosted workflow execution, and Linux memory sampling remain outstanding.
 
 ## Phase 5C assistant and citation experience
 

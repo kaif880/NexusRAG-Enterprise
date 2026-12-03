@@ -1,0 +1,40 @@
+{
+  "mode": "real_local_model",
+  "model": "gemma3:4b",
+  "context_tokens": 1024,
+  "keep_alive_seconds": 60,
+  "expected_rows": 8,
+  "complete": false,
+  "retry_preflight": {
+    "application_paused_available_mib": 890,
+    "model_released_application_running_available_mib": 529,
+    "start_threshold_mib": 1024
+  },
+  "human_review": {
+    "status": "not_performed"
+  },
+  "cases": [
+    {
+      "case": "account-recovery",
+      "sequence": 1,
+      "resident_before": false,
+      "http_status": 503,
+      "model_calls": 1,
+      "memory": {
+        "peak_ollama_tree_working_set_mib": 547.2,
+        "minimum_host_available_mib": 43.9
+      },
+      "error_code": "answer_provider_unavailable"
+    }
+  ],
+  "memory": {
+    "peak_ollama_tree_working_set_mib": 547.2,
+    "minimum_host_available_mib": 43.9,
+    "samples": 22,
+    "sample_interval_seconds": 0.5,
+    "memory_guard_triggered": true,
+    "sampling_failed": false
+  },
+  "fixture_sha256": "7aa1494f16361f53280e89849145809610334b330ab9ce762c0e154d1fe54c8f",
+  "cases_sha256": "6d86c8eda42893acd90daf77ed7f8fde658993156278353772333a235198c719"
+}

@@ -1,8 +1,10 @@
 # NexusRAG Enterprise
 
-Secure Agentic AI for Enterprise Knowledge & IT Operations
+Secure retrieval and grounded answers for enterprise knowledge
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports secure document ingestion, version history, and local semantic search with links to source versions. Incidents and agent workflows remain previews. See the [roadmap](docs/ROADMAP.md).
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion and version history, semantic, keyword, and hybrid search, and an AI Assistant that uses an opt-in local model to return grounded answers with exact source citations. Incidents and agent workflows remain previews. [Roadmap](docs/ROADMAP.md)
+
+Phase 5 verification includes a genuine local Gemma browser answer in Phase 5C and a matched 32-query retrieval comparison in Phase 5D. Semantic search remains the default. The deterministic answer evaluation passed seven synthetic cases. The Phase 5D cold and warm Gemma benchmark stopped at the memory guard or preflight, so that batch has no completed real-model timings or quality scores. Human review, reranker measurement, and Linux and hosted CI verification remain pending. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/RAG_EVALUATION_PHASE5D.md)
 
 ## Run on Windows PowerShell
 
@@ -156,6 +158,8 @@ Open **AI Assistant** to submit a question and review its sources. Citations ope
 The authenticated `POST /api/v1/answers` API accepts `question` and optional `collection_id` or `document_id` filters. It returns verified quotations or an insufficient-evidence response, with retrieval, model, and total pipeline timings. The default `NEXUSRAG_ANSWER_KEEP_ALIVE_SECONDS=0` unloads the model after a response. It can be set to up to 60 seconds for a warm model where memory permits. The integration test uses synthetic documents and runs only with `NEXUSRAG_RUN_LLM_TESTS=1` and a local Gemma server on port `11435`.
 
 ## Local checks
+
+Phase 5D provides a matched retrieval comparison, a deterministic answer rubric, and a bounded Windows cold and warm Ollama pilot. [Reproduce the RAG evaluation](docs/RAG_EVALUATION_PHASE5D.md)
 
 Run from the repository root. Start both servers before running the smoke check.
 

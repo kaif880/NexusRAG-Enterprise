@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 5D evaluation and retrieval default
+
+Retain exact MiniLM retrieval as the default based on the matched version-level comparison. Keep keyword search available without the model and hybrid search selectable. Defer cross-encoder reranking until an approved local model trial measures a quality improvement and its latency and memory costs.
+
+Separate fixture-driven pipeline assertions from real model results and human review. Use disposable databases and one isolated local Ollama inference slot for the performance pilot. Record cold or resident state, stage timings, and sampled process memory. Preserve the development model's unload settings and its connection configuration.
+
 ## Phase 5C assistant and source navigation
 
 Use the existing authenticated API client and retain the conversation in component memory. One request is active per assistant page. A cancellation aborts the browser request, and the API closes its provider request when it observes the disconnect. Answers and source text render as plain text. An exact citation link contains only version and chunk identifiers and character offsets. The Knowledge Base independently authorizes the chunk and marks the Unicode character range.

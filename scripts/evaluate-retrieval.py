@@ -1,16 +1,18 @@
 """Evaluate real MiniLM and pgvector in a disposable local PostgreSQL database."""
 
 import argparse
+import gc
 import hashlib
 import json
 import os
 import statistics
 import sys
+from contextlib import contextmanager
 from math import ceil
 from pathlib import Path
 from secrets import token_urlsafe
 from time import perf_counter
-from uuid import uuid4, uuid5
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from alembic import command
 from alembic.config import Config
@@ -37,10 +39,11 @@ from nexusrag.services.identity import create_user, load_user
 
 FIXTURE = ROOT / "tests" / "fixtures" / "retrieval_phase4.json"
 INDEX = "ix_eval_cosine_hnsw"
+RANKING_MODES = ("semantic", "keyword", "hybrid")
 
 
 def write_version(db, document, number, content, settings):
-    version_id = uuid4()
+    version_id = uuid5(document.id, str(number))
     body = content.encode()
     db.add(DocumentVersion(id=version_id, document_id=document.id, number=number, filename=document.title + ".txt",
                            format="txt", checksum=hashlib.sha256(body).hexdigest(), size_bytes=len(body),
@@ -80,7 +83,8 @@ def seed(database, settings, worker, fixtures):
         for item in fixtures:
             scope = item["scope"]
             department = departments.get(scope)
-            document = Document(title=item["id"], collection_id=collection.id, owner_id=actors["admin"],
+            document = Document(id=uuid5(NAMESPACE_URL, "nexusrag:eval:" + item["id"]),
+                                title=item["id"], collection_id=collection.id, owner_id=actors["admin"],
                                 visibility="department" if department else scope, department_id=department.id if department else None)
             db.add(document)
             db.flush()
@@ -151,6 +155,52 @@ def rankings(db, actors, prepared, mode):
     return summary, rows
 
 
+def compare_retrieval(database, model, settings):
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    actors = seed(database, settings, EmbeddingWorker(database, settings, model), fixture["documents"])
+    rows = []
+    with database.sessions() as db:
+        metadata = db.execute(text("""SELECT current_setting('server_version'),
+            (SELECT extversion FROM pg_extension WHERE extname='vector'),
+            (SELECT count(*) FROM embedding_passages)""")).one()
+        for index, case in enumerate(fixture["queries"]):
+            actor = load_user(db, actors[case.get("scope", "engineering")])
+            query = normalize_query(case["query"])
+            start = perf_counter()
+            vector = model.encode([query])[0]
+            encode_ms = (perf_counter() - start) * 1000
+            functions = {
+                "semantic": lambda: db.execute(ranking_statement(actor, vector, 5, per_version=True)).mappings().all(),
+                "keyword": lambda: search_keyword(db, actor, query, 5),
+                "hybrid": lambda: search_hybrid(db, actor, query, vector, 5),
+            }
+            record = {"index": index + 1, "relevant": case["relevant"], "forbidden": case.get("forbidden", [])}
+            for mode in RANKING_MODES[index % 3:] + RANKING_MODES[:index % 3]:
+                start = perf_counter()
+                hits = functions[mode]()
+                sql_ms = (perf_counter() - start) * 1000
+                record[mode] = {"ranked": [f'{row["title"]}@{row["version_number"]}' for row in hits],
+                                "sql_ms": round(sql_ms, 3),
+                                "search_ms": round(sql_ms + (encode_ms if mode != "keyword" else 0), 3)}
+            rows.append(record)
+    summary = {}
+    positives = [row for row in rows if row["relevant"]]
+    for mode in RANKING_MODES:
+        scores = {f"recall_at_{k}": round(statistics.mean(
+            len(set(row["relevant"]) & set(row[mode]["ranked"][:k])) / len(row["relevant"]) for row in positives
+        ), 4) for k in (1, 3, 5)}
+        scores["mrr_at_5"] = round(statistics.mean(next((
+            1 / rank for rank, label in enumerate(row[mode]["ranked"], 1) if label in row["relevant"]
+        ), 0) for row in positives), 4)
+        scores["forbidden_hits"] = sum(len(set(row["forbidden"]) & set(row[mode]["ranked"])) for row in rows)
+        scores.update({field: latency([row[mode][field] for row in rows]) for field in ("sql_ms", "search_ms")})
+        summary[mode] = scores
+    return {"postgresql": metadata[0], "pgvector": metadata[1], "passage_count": metadata[2],
+            "document_count": len(fixture["documents"]), "query_count": len(rows), "positive_queries": len(positives),
+            "model_revision": MODEL_REVISION, "fixture_sha256": hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
+            "results": summary, "queries": rows}
+
+
 def evaluate(database, model, configuration, *, hybrid=False):
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
     worker = EmbeddingWorker(database, configuration, model)
@@ -188,11 +238,8 @@ def evaluate(database, model, configuration, *, hybrid=False):
             "queries": [{"exact": a, "hnsw": b} for a, b in zip(exact_rows, ann_rows, strict=True)]}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path)
-    parser.add_argument("--hybrid", action="store_true", help="Measure keyword and hybrid without rerunning Phase 4.")
-    args = parser.parse_args()
+@contextmanager
+def scratch_database():
     server = make_url(os.environ["NEXUSRAG_TEST_SERVER_URL"])
     if (server.drivername != "postgresql+psycopg" or server.host not in {"127.0.0.1", "localhost", "::1"}
             or server.database != "postgres" or server.query):
@@ -209,11 +256,7 @@ def main():
             config = Config(str(ROOT / "backend" / "alembic.ini"))
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
-        settings = Settings(_env_file=None, embeddings_enabled=True)
-        report = evaluate(database, EmbeddingModel(settings), settings, hybrid=args.hybrid)
-        if args.output:
-            args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(json.dumps({key: value for key, value in report.items() if key != "queries"}, indent=2))
+        yield database
     finally:
         database.close()
         try:
@@ -222,6 +265,63 @@ def main():
                     connection.execute(text(f"DROP DATABASE {name}"))
         finally:
             admin.dispose()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hybrid", action="store_true", help="Measure keyword and hybrid without rerunning Phase 4.")
+    mode.add_argument("--compare", action="store_true", help="Run the matched Phase 5D comparison.")
+    mode.add_argument("--rag", action="store_true", help="Run the bounded local Windows Gemma pilot.")
+    mode.add_argument("--rag-fixture", action="store_true", help="Run the deterministic RAG fixture through the authenticated API.")
+    parser.add_argument("--ollama-executable", type=Path)
+    args = parser.parse_args()
+    if args.rag and not args.ollama_executable:
+        parser.error("--rag requires --ollama-executable")
+    with scratch_database() as database:
+        settings = Settings(_env_file=None, embeddings_enabled=True, embedding_threads=1)
+        model = EmbeddingModel(settings)
+        if args.rag or args.rag_fixture:
+            from rag_evaluation import PrecomputedQueries, evaluate_rag, prepare_rag
+
+            cases_path = FIXTURE.with_name("rag_phase5d.json")
+            cases = json.loads(cases_path.read_text(encoding="utf-8"))
+            prepared = prepare_rag(database, model, settings, json.loads(FIXTURE.read_text(encoding="utf-8")), cases, seed)
+            auth = {"database_url": database.engine.url.render_as_string(hide_password=False),
+                    "jwt_secret": token_urlsafe(48), "access_ttl_seconds": 900}
+            if args.rag:
+                from ollama_benchmark import IsolatedOllama
+
+                queries = PrecomputedQueries(model, cases)
+                del model
+                gc.collect()
+                with IsolatedOllama(args.ollama_executable.resolve(), ROOT / ".local" / "ollama-models",
+                                    "gemma3:4b", "http://127.0.0.1:11435") as runtime:
+                    rag_settings = Settings(_env_file=None, embeddings_enabled=True, embedding_threads=1, **auth,
+                                            answer_provider="ollama", answer_ollama_origin=runtime.origin,
+                                            answer_model=runtime.model, answer_timeout_seconds=180,
+                                            answer_context_tokens=1024, answer_keep_alive_seconds=60)
+                    report = evaluate_rag(database, queries, rag_settings, prepared, cases, runtime)
+                report["memory"] = runtime.measurements()
+            else:
+                rag_settings = Settings(_env_file=None, embeddings_enabled=True, embedding_threads=1, **auth)
+                report = evaluate_rag(database, model, rag_settings, prepared, cases)
+            report.update(fixture_sha256=hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
+                          cases_sha256=hashlib.sha256(cases_path.read_bytes()).hexdigest())
+            memory = report.get("memory", {})
+            report["complete"] = (len(report["cases"]) == report["expected_rows"]
+                                  and not memory.get("memory_guard_triggered") and not memory.get("sampling_failed"))
+        else:
+            report = (compare_retrieval(database, model, settings) if args.compare
+                      else evaluate(database, model, settings, hybrid=args.hybrid))
+    if args.output:
+        args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({key: value for key, value in report.items() if key not in {"queries", "cases"}}, indent=2))
+    if args.rag and not report["complete"]:
+        raise SystemExit("The bounded RAG run did not complete. Partial measurements were retained.")
+    if args.rag_fixture and report["passed_rows"] != report["expected_rows"]:
+        raise SystemExit("One or more deterministic RAG cases failed.")
 
 
 if __name__ == "__main__":

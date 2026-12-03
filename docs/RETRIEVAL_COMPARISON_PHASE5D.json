@@ -1,0 +1,1268 @@
+{
+  "postgresql": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "pgvector": "0.8.7",
+  "passage_count": 17,
+  "document_count": 16,
+  "query_count": 32,
+  "positive_queries": 25,
+  "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "fixture_sha256": "7aa1494f16361f53280e89849145809610334b330ab9ce762c0e154d1fe54c8f",
+  "results": {
+    "semantic": {
+      "recall_at_1": 0.96,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.98,
+      "forbidden_hits": 0,
+      "sql_ms": {
+        "median": 15.787,
+        "p95": 34.132
+      },
+      "search_ms": {
+        "median": 31.058,
+        "p95": 51.129
+      }
+    },
+    "keyword": {
+      "recall_at_1": 0.8,
+      "recall_at_3": 0.96,
+      "recall_at_5": 0.96,
+      "mrr_at_5": 0.8667,
+      "forbidden_hits": 0,
+      "sql_ms": {
+        "median": 12.71,
+        "p95": 20.37
+      },
+      "search_ms": {
+        "median": 12.71,
+        "p95": 20.37
+      }
+    },
+    "hybrid": {
+      "recall_at_1": 0.84,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.92,
+      "forbidden_hits": 0,
+      "sql_ms": {
+        "median": 34.648,
+        "p95": 75.626
+      },
+      "search_ms": {
+        "median": 49.219,
+        "p95": 94.15
+      }
+    }
+  },
+  "queries": [
+    {
+      "index": 1,
+      "relevant": [
+        "reset@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "phishing@1",
+          "update@2",
+          "backup@1"
+        ],
+        "sql_ms": 78.546,
+        "search_ms": 97.069
+      },
+      "keyword": {
+        "ranked": [
+          "deploy@1"
+        ],
+        "sql_ms": 31.493,
+        "search_ms": 31.493
+      },
+      "hybrid": {
+        "ranked": [
+          "deploy@1",
+          "reset@1",
+          "mfa@1",
+          "phishing@1",
+          "update@2"
+        ],
+        "sql_ms": 75.626,
+        "search_ms": 94.15
+      }
+    },
+    {
+      "index": 2,
+      "relevant": [
+        "mfa@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "reset@1",
+          "rotation@1",
+          "mfa@1"
+        ],
+        "sql_ms": 8.615,
+        "search_ms": 8.615
+      },
+      "hybrid": {
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "rotation@1",
+          "update@2",
+          "wifi@1"
+        ],
+        "sql_ms": 42.074,
+        "search_ms": 56.515
+      },
+      "semantic": {
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "update@2",
+          "wifi@1",
+          "vpn@1"
+        ],
+        "sql_ms": 34.132,
+        "search_ms": 48.573
+      }
+    },
+    {
+      "index": 3,
+      "relevant": [
+        "vpn@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "vpn@1",
+          "mfa@1",
+          "reset@1",
+          "wifi@1",
+          "rotation@1"
+        ],
+        "sql_ms": 34.461,
+        "search_ms": 52.064
+      },
+      "semantic": {
+        "ranked": [
+          "vpn@1",
+          "mfa@1",
+          "update@2",
+          "rotation@1",
+          "wifi@1"
+        ],
+        "sql_ms": 15.308,
+        "search_ms": 32.911
+      },
+      "keyword": {
+        "ranked": [
+          "vpn@1",
+          "reset@1",
+          "wifi@1",
+          "rotation@1",
+          "printer@1"
+        ],
+        "sql_ms": 13.105,
+        "search_ms": 13.105
+      }
+    },
+    {
+      "index": 4,
+      "relevant": [
+        "escalation@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "escalation@1",
+          "mfa@1",
+          "storage@1",
+          "reset@1",
+          "rotation@1"
+        ],
+        "sql_ms": 14.31,
+        "search_ms": 28.859
+      },
+      "keyword": {
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "escalation@1",
+          "vpn@1",
+          "wifi@1"
+        ],
+        "sql_ms": 15.243,
+        "search_ms": 15.243
+      },
+      "hybrid": {
+        "ranked": [
+          "mfa@1",
+          "escalation@1",
+          "reset@1",
+          "rotation@1",
+          "vpn@1"
+        ],
+        "sql_ms": 33.821,
+        "search_ms": 48.37
+      }
+    },
+    {
+      "index": 5,
+      "relevant": [
+        "phishing@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "phishing@1"
+        ],
+        "sql_ms": 14.342,
+        "search_ms": 14.342
+      },
+      "hybrid": {
+        "ranked": [
+          "phishing@1",
+          "mfa@1",
+          "communications@1",
+          "vpn@1",
+          "update@2"
+        ],
+        "sql_ms": 34.949,
+        "search_ms": 50.312
+      },
+      "semantic": {
+        "ranked": [
+          "phishing@1",
+          "mfa@1",
+          "communications@1",
+          "vpn@1",
+          "update@2"
+        ],
+        "sql_ms": 16.203,
+        "search_ms": 31.566
+      }
+    },
+    {
+      "index": 6,
+      "relevant": [
+        "backup@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "communications@1"
+        ],
+        "sql_ms": 46.599,
+        "search_ms": 69.121
+      },
+      "semantic": {
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "communications@1"
+        ],
+        "sql_ms": 28.606,
+        "search_ms": 51.129
+      },
+      "keyword": {
+        "ranked": [
+          "backup@1"
+        ],
+        "sql_ms": 17.975,
+        "search_ms": 17.975
+      }
+    },
+    {
+      "index": 7,
+      "relevant": [
+        "printer@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "printer@1",
+          "storage@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "sql_ms": 17.824,
+        "search_ms": 28.395
+      },
+      "keyword": {
+        "ranked": [
+          "printer@1",
+          "reset@1",
+          "rotation@1"
+        ],
+        "sql_ms": 11.084,
+        "search_ms": 11.084
+      },
+      "hybrid": {
+        "ranked": [
+          "printer@1",
+          "reset@1",
+          "rotation@1",
+          "storage@1",
+          "escalation@1"
+        ],
+        "sql_ms": 39.764,
+        "search_ms": 50.334
+      }
+    },
+    {
+      "index": 8,
+      "relevant": [
+        "storage@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "reset@1",
+          "storage@1",
+          "update@2"
+        ],
+        "sql_ms": 13.234,
+        "search_ms": 13.234
+      },
+      "hybrid": {
+        "ranked": [
+          "storage@1",
+          "reset@1",
+          "update@2",
+          "backup@1",
+          "printer@1"
+        ],
+        "sql_ms": 32.646,
+        "search_ms": 46.358
+      },
+      "semantic": {
+        "ranked": [
+          "storage@1",
+          "update@2",
+          "reset@1",
+          "backup@1",
+          "printer@1"
+        ],
+        "sql_ms": 30.849,
+        "search_ms": 44.561
+      }
+    },
+    {
+      "index": 9,
+      "relevant": [
+        "escalation@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "escalation@1",
+          "phishing@1",
+          "communications@1",
+          "rotation@1",
+          "vpn@1"
+        ],
+        "sql_ms": 32.103,
+        "search_ms": 44.411
+      },
+      "semantic": {
+        "ranked": [
+          "escalation@1",
+          "communications@1",
+          "rotation@1",
+          "phishing@1",
+          "vpn@1"
+        ],
+        "sql_ms": 18.852,
+        "search_ms": 31.161
+      },
+      "keyword": {
+        "ranked": [
+          "escalation@1",
+          "phishing@1"
+        ],
+        "sql_ms": 9.207,
+        "search_ms": 9.207
+      }
+    },
+    {
+      "index": 10,
+      "relevant": [
+        "backup@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "sql_ms": 15.654,
+        "search_ms": 26.387
+      },
+      "keyword": {
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "wifi@1",
+          "printer@1",
+          "escalation@1"
+        ],
+        "sql_ms": 12.653,
+        "search_ms": 12.653
+      },
+      "hybrid": {
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "escalation@1",
+          "wifi@1",
+          "printer@1"
+        ],
+        "sql_ms": 31.179,
+        "search_ms": 41.912
+      }
+    },
+    {
+      "index": 11,
+      "relevant": [
+        "wifi@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "wifi@1",
+          "vpn@1",
+          "rotation@1",
+          "update@2",
+          "printer@1"
+        ],
+        "sql_ms": 11.044,
+        "search_ms": 11.044
+      },
+      "hybrid": {
+        "ranked": [
+          "wifi@1",
+          "rotation@1",
+          "vpn@1",
+          "update@2",
+          "printer@1"
+        ],
+        "sql_ms": 31.593,
+        "search_ms": 42.176
+      },
+      "semantic": {
+        "ranked": [
+          "wifi@1",
+          "rotation@1",
+          "reset@1",
+          "vpn@1",
+          "mfa@1"
+        ],
+        "sql_ms": 12.17,
+        "search_ms": 22.753
+      }
+    },
+    {
+      "index": 12,
+      "relevant": [
+        "printer@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "printer@1",
+          "escalation@1",
+          "wifi@1",
+          "communications@1",
+          "deploy@1"
+        ],
+        "sql_ms": 24.16,
+        "search_ms": 37.072
+      },
+      "semantic": {
+        "ranked": [
+          "printer@1",
+          "escalation@1",
+          "communications@1",
+          "deploy@1",
+          "rotation@1"
+        ],
+        "sql_ms": 11.269,
+        "search_ms": 24.18
+      },
+      "keyword": {
+        "ranked": [
+          "printer@1",
+          "wifi@1",
+          "escalation@1"
+        ],
+        "sql_ms": 8.056,
+        "search_ms": 8.056
+      }
+    },
+    {
+      "index": 13,
+      "relevant": [
+        "phishing@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "phishing@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "sql_ms": 15.217,
+        "search_ms": 25.886
+      },
+      "keyword": {
+        "ranked": [
+          "phishing@1",
+          "storage@1",
+          "vpn@1",
+          "wifi@1"
+        ],
+        "sql_ms": 6.105,
+        "search_ms": 6.105
+      },
+      "hybrid": {
+        "ranked": [
+          "phishing@1",
+          "vpn@1",
+          "storage@1",
+          "wifi@1",
+          "communications@1"
+        ],
+        "sql_ms": 31.011,
+        "search_ms": 41.68
+      }
+    },
+    {
+      "index": 14,
+      "relevant": [
+        "deploy@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "deploy@1",
+          "storage@1",
+          "wifi@1",
+          "rotation@1"
+        ],
+        "sql_ms": 13.595,
+        "search_ms": 13.595
+      },
+      "hybrid": {
+        "ranked": [
+          "deploy@1",
+          "storage@1",
+          "rotation@1",
+          "wifi@1",
+          "communications@1"
+        ],
+        "sql_ms": 48.14,
+        "search_ms": 63.173
+      },
+      "semantic": {
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "escalation@1",
+          "storage@1",
+          "printer@1"
+        ],
+        "sql_ms": 15.921,
+        "search_ms": 30.955
+      }
+    },
+    {
+      "index": 15,
+      "relevant": [
+        "reset@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "rotation@1",
+          "reset@1",
+          "deploy@1",
+          "mfa@1",
+          "update@2"
+        ],
+        "sql_ms": 34.529,
+        "search_ms": 49.567
+      },
+      "semantic": {
+        "ranked": [
+          "rotation@1",
+          "reset@1",
+          "mfa@1",
+          "deploy@1",
+          "update@2"
+        ],
+        "sql_ms": 13.603,
+        "search_ms": 28.641
+      },
+      "keyword": {
+        "ranked": [
+          "rotation@1",
+          "reset@1",
+          "deploy@1"
+        ],
+        "sql_ms": 13.529,
+        "search_ms": 13.529
+      }
+    },
+    {
+      "index": 16,
+      "relevant": [
+        "communications@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "communications@1",
+          "escalation@1",
+          "deploy@1",
+          "update@2",
+          "rotation@1"
+        ],
+        "sql_ms": 15.504,
+        "search_ms": 35.566
+      },
+      "keyword": {
+        "ranked": [
+          "communications@1",
+          "escalation@1"
+        ],
+        "sql_ms": 14.005,
+        "search_ms": 14.005
+      },
+      "hybrid": {
+        "ranked": [
+          "communications@1",
+          "escalation@1",
+          "deploy@1",
+          "update@2",
+          "rotation@1"
+        ],
+        "sql_ms": 97.016,
+        "search_ms": 117.079
+      }
+    },
+    {
+      "index": 17,
+      "relevant": [
+        "vpn@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "vpn@1",
+          "phishing@1"
+        ],
+        "sql_ms": 13.305,
+        "search_ms": 13.305
+      },
+      "hybrid": {
+        "ranked": [
+          "vpn@1",
+          "phishing@1",
+          "rotation@1",
+          "mfa@1",
+          "update@2"
+        ],
+        "sql_ms": 35.861,
+        "search_ms": 53.606
+      },
+      "semantic": {
+        "ranked": [
+          "vpn@1",
+          "rotation@1",
+          "mfa@1",
+          "update@2",
+          "phishing@1"
+        ],
+        "sql_ms": 17.149,
+        "search_ms": 34.894
+      }
+    },
+    {
+      "index": 18,
+      "relevant": [
+        "mfa@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "rotation@1",
+          "communications@1",
+          "phishing@1"
+        ],
+        "sql_ms": 62.819,
+        "search_ms": 69.988
+      },
+      "semantic": {
+        "ranked": [
+          "mfa@1",
+          "rotation@1",
+          "reset@1",
+          "phishing@1",
+          "wifi@1"
+        ],
+        "sql_ms": 13.777,
+        "search_ms": 20.946
+      },
+      "keyword": {
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "communications@1",
+          "rotation@1"
+        ],
+        "sql_ms": 12.26,
+        "search_ms": 12.26
+      }
+    },
+    {
+      "index": 19,
+      "relevant": [
+        "deploy@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "deploy@1",
+          "update@2",
+          "rotation@1",
+          "storage@1",
+          "communications@1"
+        ],
+        "sql_ms": 27.481,
+        "search_ms": 43.844
+      },
+      "keyword": {
+        "ranked": [
+          "deploy@1",
+          "rotation@1",
+          "wifi@1",
+          "update@2"
+        ],
+        "sql_ms": 20.37,
+        "search_ms": 20.37
+      },
+      "hybrid": {
+        "ranked": [
+          "deploy@1",
+          "rotation@1",
+          "update@2",
+          "wifi@1",
+          "storage@1"
+        ],
+        "sql_ms": 49.585,
+        "search_ms": 65.947
+      }
+    },
+    {
+      "index": 20,
+      "relevant": [
+        "rotation@1"
+      ],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "rotation@1",
+          "deploy@1",
+          "vpn@1"
+        ],
+        "sql_ms": 11.399,
+        "search_ms": 11.399
+      },
+      "hybrid": {
+        "ranked": [
+          "rotation@1",
+          "deploy@1",
+          "vpn@1",
+          "communications@1",
+          "update@2"
+        ],
+        "sql_ms": 36.434,
+        "search_ms": 55.643
+      },
+      "semantic": {
+        "ranked": [
+          "rotation@1",
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "backup@1"
+        ],
+        "sql_ms": 13.349,
+        "search_ms": 32.559
+      }
+    },
+    {
+      "index": 21,
+      "relevant": [
+        "payroll@1"
+      ],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "payroll@1",
+          "deploy@1",
+          "storage@1",
+          "communications@1",
+          "reset@1"
+        ],
+        "sql_ms": 30.036,
+        "search_ms": 40.694
+      },
+      "semantic": {
+        "ranked": [
+          "payroll@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "sql_ms": 12.888,
+        "search_ms": 23.545
+      },
+      "keyword": {
+        "ranked": [
+          "payroll@1",
+          "storage@1",
+          "deploy@1"
+        ],
+        "sql_ms": 7.812,
+        "search_ms": 7.812
+      }
+    },
+    {
+      "index": 22,
+      "relevant": [],
+      "forbidden": [
+        "payroll@1"
+      ],
+      "semantic": {
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "backup@1",
+          "wifi@1"
+        ],
+        "sql_ms": 10.457,
+        "search_ms": 18.394
+      },
+      "keyword": {
+        "ranked": [
+          "vpn@1",
+          "wifi@1"
+        ],
+        "sql_ms": 12.655,
+        "search_ms": 12.655
+      },
+      "hybrid": {
+        "ranked": [
+          "wifi@1",
+          "vpn@1",
+          "reset@1",
+          "mfa@1",
+          "escalation@1"
+        ],
+        "sql_ms": 32.325,
+        "search_ms": 40.262
+      }
+    },
+    {
+      "index": 23,
+      "relevant": [],
+      "forbidden": [
+        "rotation@1"
+      ],
+      "keyword": {
+        "ranked": [
+          "deploy@1",
+          "storage@1"
+        ],
+        "sql_ms": 11.159,
+        "search_ms": 11.159
+      },
+      "hybrid": {
+        "ranked": [
+          "deploy@1",
+          "storage@1",
+          "communications@1",
+          "update@2",
+          "escalation@1"
+        ],
+        "sql_ms": 25.974,
+        "search_ms": 38.392
+      },
+      "semantic": {
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "escalation@1",
+          "reset@1"
+        ],
+        "sql_ms": 10.666,
+        "search_ms": 23.084
+      }
+    },
+    {
+      "index": 24,
+      "relevant": [],
+      "forbidden": [
+        "vault@1"
+      ],
+      "hybrid": {
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1",
+          "rotation@1"
+        ],
+        "sql_ms": 52.289,
+        "search_ms": 66.09
+      },
+      "semantic": {
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1",
+          "rotation@1"
+        ],
+        "sql_ms": 31.493,
+        "search_ms": 45.294
+      },
+      "keyword": {
+        "ranked": [],
+        "sql_ms": 15.048,
+        "search_ms": 15.048
+      }
+    },
+    {
+      "index": 25,
+      "relevant": [
+        "vault@1"
+      ],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "vault@1",
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1"
+        ],
+        "sql_ms": 23.523,
+        "search_ms": 48.506
+      },
+      "keyword": {
+        "ranked": [
+          "vault@1"
+        ],
+        "sql_ms": 18.603,
+        "search_ms": 18.603
+      },
+      "hybrid": {
+        "ranked": [
+          "vault@1",
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1"
+        ],
+        "sql_ms": 59.028,
+        "search_ms": 84.011
+      }
+    },
+    {
+      "index": 26,
+      "relevant": [
+        "update@2"
+      ],
+      "forbidden": [
+        "update@1"
+      ],
+      "keyword": {
+        "ranked": [
+          "update@2",
+          "reset@1",
+          "wifi@1",
+          "mfa@1",
+          "escalation@1"
+        ],
+        "sql_ms": 11.114,
+        "search_ms": 11.114
+      },
+      "hybrid": {
+        "ranked": [
+          "update@2",
+          "reset@1",
+          "wifi@1",
+          "mfa@1",
+          "escalation@1"
+        ],
+        "sql_ms": 28.276,
+        "search_ms": 44.252
+      },
+      "semantic": {
+        "ranked": [
+          "update@2",
+          "communications@1",
+          "reset@1",
+          "rotation@1",
+          "deploy@1"
+        ],
+        "sql_ms": 16.526,
+        "search_ms": 32.503
+      }
+    },
+    {
+      "index": 27,
+      "relevant": [
+        "update@2"
+      ],
+      "forbidden": [
+        "update@1"
+      ],
+      "hybrid": {
+        "ranked": [
+          "update@2",
+          "reset@1",
+          "escalation@1",
+          "rotation@1",
+          "wifi@1"
+        ],
+        "sql_ms": 41.953,
+        "search_ms": 62.863
+      },
+      "semantic": {
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "reset@1",
+          "backup@1"
+        ],
+        "sql_ms": 17.395,
+        "search_ms": 38.305
+      },
+      "keyword": {
+        "ranked": [
+          "update@2",
+          "wifi@1",
+          "escalation@1",
+          "reset@1",
+          "rotation@1"
+        ],
+        "sql_ms": 14.908,
+        "search_ms": 14.908
+      }
+    },
+    {
+      "index": 28,
+      "relevant": [
+        "update@2"
+      ],
+      "forbidden": [
+        "update@1"
+      ],
+      "semantic": {
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "backup@1",
+          "rotation@1"
+        ],
+        "sql_ms": 18.696,
+        "search_ms": 33.748
+      },
+      "keyword": {
+        "ranked": [
+          "update@2",
+          "vpn@1",
+          "wifi@1",
+          "rotation@1",
+          "deploy@1"
+        ],
+        "sql_ms": 9.207,
+        "search_ms": 9.207
+      },
+      "hybrid": {
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "rotation@1",
+          "vpn@1",
+          "wifi@1"
+        ],
+        "sql_ms": 29.856,
+        "search_ms": 44.909
+      }
+    },
+    {
+      "index": 29,
+      "relevant": [],
+      "forbidden": [
+        "archived@1"
+      ],
+      "keyword": {
+        "ranked": [
+          "reset@1"
+        ],
+        "sql_ms": 12.377,
+        "search_ms": 12.377
+      },
+      "hybrid": {
+        "ranked": [
+          "reset@1",
+          "printer@1",
+          "update@2",
+          "mfa@1",
+          "deploy@1"
+        ],
+        "sql_ms": 34.767,
+        "search_ms": 47.711
+      },
+      "semantic": {
+        "ranked": [
+          "printer@1",
+          "update@2",
+          "mfa@1",
+          "deploy@1",
+          "escalation@1"
+        ],
+        "sql_ms": 12.477,
+        "search_ms": 25.42
+      }
+    },
+    {
+      "index": 30,
+      "relevant": [],
+      "forbidden": [],
+      "hybrid": {
+        "ranked": [
+          "deploy@1",
+          "wifi@1",
+          "update@2",
+          "communications@1",
+          "storage@1"
+        ],
+        "sql_ms": 35.333,
+        "search_ms": 48.872
+      },
+      "semantic": {
+        "ranked": [
+          "deploy@1",
+          "wifi@1",
+          "update@2",
+          "communications@1",
+          "storage@1"
+        ],
+        "sql_ms": 10.118,
+        "search_ms": 23.658
+      },
+      "keyword": {
+        "ranked": [
+          "wifi@1",
+          "deploy@1"
+        ],
+        "sql_ms": 11.601,
+        "search_ms": 11.601
+      }
+    },
+    {
+      "index": 31,
+      "relevant": [],
+      "forbidden": [],
+      "semantic": {
+        "ranked": [
+          "rotation@1",
+          "backup@1",
+          "deploy@1",
+          "escalation@1",
+          "reset@1"
+        ],
+        "sql_ms": 18.46,
+        "search_ms": 28.587
+      },
+      "keyword": {
+        "ranked": [],
+        "sql_ms": 17.654,
+        "search_ms": 17.654
+      },
+      "hybrid": {
+        "ranked": [
+          "rotation@1",
+          "backup@1",
+          "deploy@1",
+          "escalation@1",
+          "reset@1"
+        ],
+        "sql_ms": 31.862,
+        "search_ms": 41.989
+      }
+    },
+    {
+      "index": 32,
+      "relevant": [],
+      "forbidden": [],
+      "keyword": {
+        "ranked": [
+          "reset@1",
+          "rotation@1"
+        ],
+        "sql_ms": 12.766,
+        "search_ms": 12.766
+      },
+      "hybrid": {
+        "ranked": [
+          "reset@1",
+          "rotation@1",
+          "wifi@1",
+          "backup@1",
+          "storage@1"
+        ],
+        "sql_ms": 21.445,
+        "search_ms": 36.334
+      },
+      "semantic": {
+        "ranked": [
+          "wifi@1",
+          "backup@1",
+          "storage@1",
+          "update@2",
+          "escalation@1"
+        ],
+        "sql_ms": 11.393,
+        "search_ms": 26.282
+      }
+    }
+  ]
+}
