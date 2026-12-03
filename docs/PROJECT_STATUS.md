@@ -1,8 +1,16 @@
 # Project status
 
-**Phase 6B private MCP transport verified on Windows · 3 December 2026**
+**Phase 6C browser workflow verified on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 6C agent execution interface
+
+Phase 6B was secret-scanned and checkpointed locally as `a30b035`. AI Workflows now submits authenticated retrieval and grounded-answer requests while preserving the existing workspace access gate. Completed results show the server's tool outcomes, duration, request ID, and citations. Pending, cancelled, timed out, and failed requests show their status without inferred progress.
+
+In Chrome, an authenticated synthetic retrieval completed through LangGraph and the private MCP worker in **7.60 seconds** across two graph steps. The UI displayed the real `knowledge_search` and `retrieve` outcomes and opened the exact authorized citation. A 390-pixel viewport check and isolated HTTP smoke passed. The browser run used cached MiniLM with Gemma disabled. Grounded-answer rendering was exercised with a deterministic frontend response. Linux and hosted CI verification remain pending. [Workflow architecture](ARCHITECTURE.md#phase-6c-workflow-execution-interface)
+
+**29 frontend route tests passed**, including cancellation, timeout, retry, and grounded-answer rendering with an exact citation. ESLint, TypeScript, and the production build passed. The earlier **6-test backend agent run** included authenticated MCP execution on disposable PostgreSQL. On resumption, the **5 deterministic backend agent tests** passed again. The browser and database-backed MCP checks were reused from the completed verification.
 
 ## Phase 6B secure local MCP
 

@@ -30,8 +30,16 @@ class GroundedResult(Input):
 AgentResult = Annotated[RetrievalResult | GroundedResult, Field(discriminator="action")]
 
 
+class AgentEvent(Input):
+    source: Literal["graph", "mcp"]
+    tool: Literal["retrieve", "answer", "knowledge_search", "document_lookup", "service_health"]
+    outcome: Literal["succeeded", "failed", "denied", "timed_out", "cancelled"]
+    duration_ms: float
+
+
 class AgentResponse(Input):
     request_id: UUID
     steps: int
     latency_ms: float
     result: AgentResult
+    events: list[AgentEvent]

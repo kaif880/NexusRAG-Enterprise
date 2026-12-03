@@ -269,4 +269,82 @@ describe('unavailable services', () => {
     expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Browse files' })).disabled).toBe(true)
     expect(screen.getByText('Create a collection to start uploading.')).toBeTruthy()
   })
+
+  it('renders the server-reported workflow events and exact source link', async () => {
+    const result = { request_id: 'request-example', steps: 2, latency_ms: 810,
+      events: [{ source: 'mcp', tool: 'knowledge_search', outcome: 'succeeded', duration_ms: 700 }],
+      result: { action: 'retrieve', data: { results: [{
+        document_id: 'doc', version_id: 'version', chunk_id: 'chunk', title: 'Workflow source',
+        start_offset: 3, end_offset: 18, excerpt: 'Synthetic source', source: { locations: [{ line: 4 }] },
+      }] } } }
+    const called = vi.fn()
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      if (path !== '/agents/run') return admin.request<T>(path)
+      called(options)
+      return result as T
+    }
+    renderApp('/workflows', appRoutes, { ...admin, request })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Query' }), { target: { value: 'Find reset instructions' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run agent' }))
+    expect(await screen.findByText('MCP · knowledge_search · succeeded · 0.70 s')).toBeTruthy()
+    expect(screen.queryByText(/Graph ·/)).toBeNull()
+    expect(screen.getByText('Completed · 2 steps · 0.81 s')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Workflow source' }).getAttribute('href'))
+      .toBe('/knowledge-base?document=doc&version=version&chunk=chunk&start=3&end=18')
+    expect(called).toHaveBeenCalledWith(expect.objectContaining({ json: { action: 'retrieve', query: 'Find reset instructions' } }))
+  })
+
+  it('cancels a workflow and retries the same input after a timeout', async () => {
+    const requests: RequestOptions[] = []
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      if (path !== '/agents/run') return admin.request<T>(path)
+      requests.push(options!)
+      if (requests.length === 1) return new Promise<T>(() => {})
+      if (requests.length === 2) throw new ApiRequestError(504, 'agent_timeout', 'Deadline reached.')
+      return { request_id: 'request-example', steps: 2, latency_ms: 55, events: [],
+        result: { action: 'answer', data: { status: 'insufficient_evidence', answer: 'No verified evidence.', citations: [] } } } as T
+    }
+    renderApp('/workflows', appRoutes, { ...admin, request })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Action' }), { target: { value: 'answer' } })
+    const query = screen.getByRole('textbox', { name: 'Query' })
+    fireEvent.change(query, { target: { value: 'Find reset instructions' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run agent' }))
+    fireEvent.submit(query.closest('form')!)
+    expect(requests).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: 'Execution events' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(requests[0].signal?.aborted).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('The workflow timed out.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No verified evidence.')).toBeTruthy()
+    expect(requests.map(({ json }) => json)).toEqual(Array(3).fill({ action: 'answer', query: 'Find reset instructions' }))
+  })
+
+  it('renders a grounded workflow answer as text and opens its cited span after an error and retry', async () => {
+    let attempts = 0
+    const answer = '<script>quoted evidence</script>'
+    const request = async <T,>(path: string) => {
+      if (path !== '/agents/run') return admin.request<T>(path)
+      if (++attempts === 1) throw new ApiRequestError(503, 'answer_provider_disabled', 'Local answer generation is disabled.')
+      return { request_id: 'request-example', steps: 2, latency_ms: 1000, events: [],
+        result: { action: 'answer', data: { status: 'answered', answer, citations: [{
+          document_id: 'doc', version_id: 'version', chunk_id: 'chunk', title: 'Grounded source',
+          start_offset: 2, end_offset: 34, source: { locations: [{ line: 6 }] },
+        }] } } } as T
+    }
+    renderApp('/workflows', appRoutes, { ...admin, request })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Action' }), { target: { value: 'answer' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Query' }), { target: { value: 'Find reset instructions' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Run agent' }))
+    expect(await screen.findByText('Local answer generation is disabled.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Execution events' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('heading', { name: 'Grounded answer' })).toBeTruthy()
+    const quote = screen.getByText(answer)
+    expect(quote.querySelector('script')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Grounded source' }).getAttribute('href'))
+      .toBe('/knowledge-base?document=doc&version=version&chunk=chunk&start=2&end=34')
+    expect(screen.getByText('line 6')).toBeTruthy()
+  })
 })

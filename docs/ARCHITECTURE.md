@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 6C workflow execution interface
+
+The existing AI Workflows route keeps its IT workspace navigation gate and sends the selected retrieval or grounded-answer action through the shared authenticated client. A browser request can be cancelled or retried. The result page shows the server's request ID, completed step count, total latency, and reported tool outcomes. Graph and MCP durations can overlap. A pending request shows a waiting state, and failed requests show the API error without inferred tool events.
+
+Successful `POST /api/v1/agents/run` responses contain the recorded MCP and graph tool events. Evidence links reuse the Knowledge Base citation route and reauthorize the selected chunk before displaying the exact span. Workflow results live in page memory, and text is rendered without HTML interpretation.
+
 ## Phase 6B private MCP tools
 
 The graph retrieves knowledge through the official Python SDK's stdio client. The API checks the signed bearer token and binds its user and session family to a short-lived child process through private launch configuration. The child rechecks current session and document permissions and executes the existing retrieval and document lookup services. Its catalog contains `knowledge_search`, `document_lookup`, and `service_health`.

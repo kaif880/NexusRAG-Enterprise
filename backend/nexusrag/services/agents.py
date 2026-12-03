@@ -10,7 +10,7 @@ from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
 from nexusrag.errors import ApiError
-from nexusrag.schemas.agents import AgentAction, AgentRequest, AgentResponse, AgentResult
+from nexusrag.schemas.agents import AgentAction, AgentEvent, AgentRequest, AgentResponse, AgentResult
 from nexusrag.services.agent_tools import AgentTools
 
 MAX_STEPS = 2
@@ -21,6 +21,7 @@ class AgentState(TypedDict):
     request: AgentRequest
     steps: int
     result: NotRequired[AgentResult]
+    tool_event: NotRequired[AgentEvent]
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,9 @@ async def execute(state: AgentState, runtime: Runtime[RunContext]) -> dict:
     try:
         result = await context.tools.run(action, state["request"])
         outcome = "succeeded"
-        return {"steps": count, "result": result}
+        event = AgentEvent(source="graph", tool=action, outcome=outcome,
+                           duration_ms=round((perf_counter() - start) * 1000, 2))
+        return {"steps": count, "result": result, "tool_event": event}
     except anyio.get_cancelled_exc_class():
         outcome = "cancelled"
         raise
@@ -81,7 +84,9 @@ builder.add_edge("answer", END)
 graph = builder.compile()
 
 
-async def run_agent(body: AgentRequest, tools: AgentTools, timeout: float) -> AgentResponse:
+async def run_agent(
+    body: AgentRequest, tools: AgentTools, timeout: float, *, mcp_events: list[AgentEvent] | None = None,
+) -> AgentResponse:
     context = RunContext(tools)
     start = perf_counter()
     outcome = "failed"
@@ -90,11 +95,13 @@ async def run_agent(body: AgentRequest, tools: AgentTools, timeout: float) -> Ag
         with tracing_context(enabled=False), anyio.fail_after(timeout):
             result = await graph.ainvoke({"request": body, "steps": 0},
                                          config={"recursion_limit": MAX_STEPS + 1, "callbacks": []}, context=context)
-        if "result" not in result or result["steps"] != MAX_STEPS or result["result"].action != body.action:
+        if ("result" not in result or "tool_event" not in result or result["steps"] != MAX_STEPS
+                or result["result"].action != body.action):
             raise ApiError(500, "agent_execution_failed", "The agent could not complete the request.")
         outcome = "succeeded"
         return AgentResponse(request_id=tools.request_id, steps=result["steps"],
-                             result=result["result"], latency_ms=round((perf_counter() - start) * 1000, 2))
+                             result=result["result"], events=[*(mcp_events or []), result["tool_event"]],
+                             latency_ms=round((perf_counter() - start) * 1000, 2))
     except TimeoutError:
         outcome = "timed_out"
         raise ApiError(504, "agent_timeout", "The agent reached its execution deadline.") from None

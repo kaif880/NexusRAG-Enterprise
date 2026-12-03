@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import BoundedSemaphore
@@ -13,6 +14,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.types import CallToolResult
 
 from nexusrag.errors import ApiError
+from nexusrag.schemas.agents import AgentEvent
 from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, LocalBinding
 
 logger = logging.getLogger("nexusrag")
@@ -26,6 +28,7 @@ _ERRORS = {401: "Authentication required.", 403: "You do not have permission to 
 class LocalMcpClient:
     binding: LocalBinding = field(repr=False)
     timeout: float = 30
+    on_event: Callable[[AgentEvent], None] | None = field(default=None, repr=False)
 
     def parameters(self) -> StdioServerParameters:
         binding = self.binding.model_dump(mode="json")
@@ -89,7 +92,10 @@ class LocalMcpClient:
             raise ApiError(503, "mcp_unavailable", _ERRORS[503]) from None
         finally:
             _SLOTS.release()
+            duration = round((perf_counter() - start) * 1000, 2)
+            if self.on_event is not None:
+                self.on_event(AgentEvent(source="mcp", tool=name, outcome=outcome, duration_ms=duration))
             logger.info("mcp_tool_execution", extra={"request_fields": {
                 "request_id": str(self.binding.request_id), "tool": name, "outcome": outcome,
-                "duration_ms": round((perf_counter() - start) * 1000, 2),
+                "duration_ms": duration,
             }})

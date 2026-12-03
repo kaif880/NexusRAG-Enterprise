@@ -118,6 +118,9 @@ def test_agent_api_enforces_current_permissions_and_read_only_routes(document_ap
     assert retrieved.status_code == 200
     assert retrieved.json()["result"]["data"]["results"][0]["version_id"] == version
     assert retrieved.json()["request_id"] == retrieved.headers["X-Request-ID"]
+    assert [(event["source"], event["tool"], event["outcome"]) for event in retrieved.json()["events"]] == [
+        ("mcp", "knowledge_search", "succeeded"), ("graph", "retrieve", "succeeded"),
+    ]
     hidden_id = hidden.rsplit("/", 1)[-1]
     excluded = client.post(ROUTE, headers=reader, json={"action": "retrieve", "query": QUESTION, "document_id": hidden_id})
     assert excluded.json()["result"]["data"]["results"] == []

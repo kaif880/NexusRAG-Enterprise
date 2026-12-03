@@ -13,6 +13,7 @@ import { KnowledgePage } from '../features/knowledge/KnowledgePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/preferences/SettingsPage'
 import { SearchPage } from '../features/search/SearchPage'
+import { WorkflowsPage } from '../features/workflows/WorkflowsPage'
 import { ModulePreview } from '../features/preview/ModulePreview'
 import { canOpenModule, modules } from './modules'
 import type { AppModule } from './modules'
@@ -28,6 +29,7 @@ const readyPages = {
   users: UsersPage,
   departments: DepartmentsPage,
   profile: ProfilePage,
+  workflows: WorkflowsPage,
 }
 
 function ModulePage({ module }: { module: AppModule }) {

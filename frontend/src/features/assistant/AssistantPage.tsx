@@ -1,20 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpLeft, BookOpen, History, MessageSquareText, Send } from 'lucide-react'
-import { Link } from 'react-router'
 import { EmptyState, PageHeading } from '../../components/ui'
 import { ApiRequestError, errorMessage } from '../../lib/api'
 import { useAuth } from '../auth/auth'
-import type { DocumentChunk } from '../knowledge/documents'
-
-interface Citation {
-  document_id: string
-  version_id: string
-  chunk_id: string
-  title: string
-  start_offset: number
-  end_offset: number
-  source: DocumentChunk['source']
-}
+import { SourceCitations } from '../knowledge/SourceCitations'
+import type { Citation } from '../knowledge/SourceCitations'
 
 interface Answer {
   status: 'answered' | 'insufficient_evidence'
@@ -34,23 +24,6 @@ const examples = [
   'What changed in the latest onboarding guide?',
   'Which runbook covers an application outage?',
 ]
-
-function citationUrl(citation: Citation) {
-  return '/knowledge-base?' + new URLSearchParams({
-    document: citation.document_id, version: citation.version_id, chunk: citation.chunk_id,
-    start: String(citation.start_offset), end: String(citation.end_offset),
-  })
-}
-
-function Citations({ citations }: { citations: Citation[] }) {
-  return <ol className="assistant-citations">
-    {citations.map((citation) => <li key={citation.chunk_id + ':' + citation.start_offset}>
-      <Link to={citationUrl(citation)} target="_blank" rel="noopener">{citation.title}</Link>
-      <small>{citation.source.locations.map((location) =>
-        Object.entries(location).map(([field, value]) => field + ' ' + value).join(' · ')).join(' / ')}</small>
-    </li>)}
-  </ol>
-}
 
 function seconds(milliseconds: number) {
   return (milliseconds / 1000).toFixed(2) + ' s'
@@ -130,7 +103,7 @@ export function AssistantPage() {
                 {turn.kind === 'complete' && <>
                   <strong>{turn.answer.status === 'answered' ? 'Assistant' : 'Insufficient evidence'}</strong>
                   <p className="assistant-answer" role="status">{turn.answer.answer}</p>
-                  {turn.answer.citations.length > 0 && <Citations citations={turn.answer.citations} />}
+                  {turn.answer.citations.length > 0 && <SourceCitations citations={turn.answer.citations} />}
                   <small className="assistant-timing">
                     Retrieval {seconds(turn.answer.timing.retrieval_ms)}
                     {turn.answer.timing.model_ms !== null && ' · Model ' + seconds(turn.answer.timing.model_ms)}
@@ -167,7 +140,7 @@ export function AssistantPage() {
       </aside>
       <aside className="panel conversation-sources" aria-labelledby="sources-heading">
         <div className="panel-heading"><BookOpen size={17} aria-hidden="true" /><h2 id="sources-heading">Latest answer sources</h2></div>
-        <div className="panel-copy">{latest?.kind === 'complete' ? <Citations citations={latest.answer.citations} /> : <p>No citations yet.</p>}</div>
+        <div className="panel-copy">{latest?.kind === 'complete' ? <SourceCitations citations={latest.answer.citations} /> : <p>No citations yet.</p>}</div>
       </aside>
     </div>
   </>

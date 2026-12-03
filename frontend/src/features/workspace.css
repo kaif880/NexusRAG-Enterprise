@@ -55,6 +55,7 @@
 .assistant-question { background: var(--blue-soft); }
 .assistant-reply { border: 1px solid var(--border); }
 .assistant-question p, .assistant-answer { white-space: pre-wrap; }
+.assistant-answer { overflow-wrap: anywhere; }
 .assistant-citations { padding-inline-start: 1.2rem; font-size: 0.8rem; }
 .assistant-citations small, .assistant-timing { display: block; color: var(--muted); font-size: 0.75rem; }
 .assistant-timing, .assistant-reply .button { margin-top: 0.5rem; }
