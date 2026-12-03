@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('Start','Status','Stop')][string]$Action, [int]$ApiPort, [int]$FrontendPort)
+param([Parameter(Mandatory)][ValidateSet('Start','Status','Stop','RestartApi')][string]$Action, [int]$ApiPort, [int]$FrontendPort)
 
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
@@ -179,13 +179,15 @@ try {
     }
 
     if (!(Test-Path -LiteralPath $python)) { throw 'Set up the backend virtual environment first.' }
-    $node = (Get-Command node.exe).Source
-    if (!(Test-Path -LiteralPath (Join-Path $frontend 'node_modules\vite\bin\vite.js'))) {
+    $restartApi = $Action -eq 'RestartApi'
+    if (!$restartApi) { $node = (Get-Command node.exe).Source }
+    if (!$restartApi -and !(Test-Path -LiteralPath (Join-Path $frontend 'node_modules\vite\bin\vite.js'))) {
         throw 'Install the frontend dependencies with npm ci first.'
     }
     if ($configuration.result -ne 'configured') { throw 'Configure the PostgreSQL URL and JWT key in backend/.env.' }
     if (!$configuration.frontend_allowed) { throw "Include $frontendUrl in NEXUSRAG_CORS_ORIGINS before starting." }
-    foreach ($portEntry in @{ api = $ApiPort; frontend = $FrontendPort }.GetEnumerator()) {
+    $ports = if ($restartApi) { @{ api = $ApiPort } } else { @{ api = $ApiPort; frontend = $FrontendPort } }
+    foreach ($portEntry in $ports.GetEnumerator()) {
         if (!(Get-NexusOwnedProcess $portEntry.Key) -and (Test-NexusPort $portEntry.Value)) {
             throw "Port $($portEntry.Value) is already in use outside this script."
         }
@@ -193,7 +195,7 @@ try {
 
     $started = @()
     try {
-        if ($configuration.portable -and !(Test-NexusPort 55432) -and
+        if (!$restartApi -and $configuration.portable -and !(Test-NexusPort 55432) -and
             (Test-Path -LiteralPath $pgCtl) -and (Test-Path -LiteralPath (Join-Path $pgData 'PG_VERSION'))) {
             & $pgCtl start -w -D $pgData -l (Join-Path $local 'postgres-managed.log') -o '-h 127.0.0.1 -p 55432'
             if ($LASTEXITCODE -ne 0) { throw 'Portable PostgreSQL failed to start.' }
@@ -213,8 +215,13 @@ try {
             throw 'PostgreSQL is unavailable. Check the configured server and application credentials.'
         }
 
-        $services = @('api', 'frontend', 'worker')
-        if ($configuration.embeddings) { $services += 'embedding' }
+        if ($restartApi) {
+            Stop-NexusProcess 'api'
+            $services = @('api')
+        } else {
+            $services = @('api', 'frontend', 'worker')
+            if ($configuration.embeddings) { $services += 'embedding' }
+        }
         foreach ($name in $services) {
             if (Get-NexusOwnedProcess $name) { continue }
             $executable = if ($name -eq 'frontend') { $node } else { $python }
@@ -248,6 +255,10 @@ try {
             $started += $name
         }
         Wait-NexusReady 'api' { (Invoke-WebRequest "$apiUrl/ready" -TimeoutSec 2).StatusCode -eq 200 }
+        if ($restartApi) {
+            Write-Output "NexusRAG API is ready at $apiUrl."
+            return
+        }
         Wait-NexusReady 'frontend' { (Invoke-WebRequest $frontendUrl -TimeoutSec 2).StatusCode -eq 200 }
         Wait-NexusReady 'worker' { Select-String -LiteralPath (Join-Path $runtime 'worker.out.log') -SimpleMatch 'NexusRAG ingestion worker started.' -Quiet }
         if ($configuration.embeddings) {

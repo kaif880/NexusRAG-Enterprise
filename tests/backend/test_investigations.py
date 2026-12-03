@@ -81,6 +81,23 @@ def test_investigation_real_mcp_scope_grounding_and_revocation(document_app):
     response = client.post(ROUTE, headers=engineer, json=body)
     assert response.status_code == 200, response.text
     data = response.json()
+    metrics_url = BASE + "/monitoring/metrics"
+    assert client.get(metrics_url).status_code == 401
+    assert client.get(metrics_url, headers=engineer).status_code == 403
+    search = client.post(BASE + "/keyword/search", headers=engineer, json={"query": "Gateway"})
+    assert search.status_code == 200 and search.json()["results"]
+    observed = client.get(metrics_url, headers=admin)
+    assert observed.status_code == 200 and observed.headers["cache-control"] == "no-store"
+    snapshot = observed.json()
+    traces = [trace for trace in snapshot["traces"] if trace["request_id"] == data["request_id"]]
+    assert {trace["operation"] for trace in traces} == {"agent", "investigation", "mcp", "retrieval"}
+    assert {trace["tool"] for trace in traces if trace["operation"] == "mcp"} == set(TOOL_ORDER)
+    assert {trace["operation"] for trace in snapshot["traces"] if trace["request_id"] == search.headers["x-request-id"]} == {
+        "search_api", "retrieval",
+    }
+    assert {row["operation"]: row for row in snapshot["operations"]}["mcp"]["succeeded"] == 4
+    assert snapshot["models"] == []
+    assert not any(value in observed.text for value in ("Gateway", "restricted synthetic", target, past))
     report = data["result"]["data"]
     assert data["steps"] == 2
     assert [event["tool"] for event in data["events"]] == [*TOOL_ORDER, "investigate"]

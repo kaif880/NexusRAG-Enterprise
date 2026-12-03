@@ -36,8 +36,7 @@ export const modules = [
     summary: 'Assess retrieval relevance, answer quality, and citation accuracy.',
     capabilities: ['Evaluation datasets', 'Grounding and citation checks', 'Evaluation run comparisons'] },
   { id: 'observability', path: '/observability', title: 'Observability', section: 'Administration', icon: Activity,
-    summary: 'Inspect request traces, latency, usage, and model costs.',
-    capabilities: ['Request and workflow traces', 'Latency and usage monitoring', 'Model cost reporting'] },
+    summary: 'Inspect request outcomes, latency, model usage, and recent traces.' },
   { id: 'security', path: '/security', title: 'Security & Audit', section: 'Administration', icon: ShieldCheck,
     summary: 'Review recorded security events and administrator changes.' },
   { id: 'users', path: '/users', title: 'User Management', section: 'Administration', icon: UsersRound,
@@ -57,7 +56,7 @@ const modulePermissions: Partial<Record<ModuleId, string>> = {
   knowledge: 'documents:read',
   search: 'documents:read',
   incidents: 'incidents:read', workflows: 'it:workspace', approvals: 'approvals:request',
-  evaluation: 'administration:preview', observability: 'administration:preview',
+  evaluation: 'administration:preview', observability: 'monitoring:read',
   security: 'audit:read', users: 'users:manage', departments: 'departments:manage',
 }
 

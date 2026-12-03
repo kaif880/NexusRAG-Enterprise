@@ -9,6 +9,7 @@ import httpx2
 
 from nexusrag.config.settings import Settings
 from nexusrag.errors import ApiError
+from nexusrag.services.observability import measure
 
 MAX_RESPONSE_BYTES = 65536
 
@@ -18,6 +19,8 @@ class ProviderCompletion:
     content: str
     load_ms: float | None = None
     decode_ms: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class AnswerProvider(Protocol):
@@ -35,9 +38,15 @@ class OllamaAnswerProvider:
 
     async def generate(self, system: str, prompt: str, schema: dict) -> ProviderCompletion:
         if not self.slot.acquire(blocking=False):
-            raise ApiError(503, "answer_provider_busy", "The local answer model is busy.")
+            with measure("generation"):
+                raise ApiError(503, "answer_provider_busy", "The local answer model is busy.")
         try:
-            return await self._generate(system, prompt, schema)
+            family = "Gemma 3" if (self.model or "").split(":")[0] == "gemma3" else "Other local model"
+            with measure("generation", model=family) as span:
+                result = await self._generate(system, prompt, schema)
+                span.input_tokens = result.input_tokens
+                span.output_tokens = result.output_tokens
+                return result
         finally:
             self.slot.release()
 
@@ -68,6 +77,7 @@ class OllamaAnswerProvider:
                     return ProviderCompletion(
                         message["content"], self._milliseconds(reply.get("load_duration")),
                         self._milliseconds(reply.get("eval_duration")),
+                        self._tokens(reply.get("prompt_eval_count")), self._tokens(reply.get("eval_count")),
                     )
         except (TimeoutError, httpx2.TimeoutException):
             raise ApiError(504, "answer_provider_timeout", "The local answer model timed out.") from None
@@ -90,6 +100,10 @@ class OllamaAnswerProvider:
         if not isinstance(value, dict):
             raise self._invalid_response()
         return value
+
+    @staticmethod
+    def _tokens(value: object) -> int | None:
+        return value if type(value) is int and 0 <= value <= 1_000_000 else None
 
     @staticmethod
     def _milliseconds(value: object) -> float | None:

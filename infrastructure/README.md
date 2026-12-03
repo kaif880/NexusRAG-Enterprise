@@ -6,6 +6,10 @@ Use a fresh login name and a generated password. Configure `NEXUSRAG_MCP_DATABAS
 
 The script adds only a distinct PostgreSQL login and scoped grants. An existing login is kept intact. The API uses the configured login on its next start. See the sample environment file for the MCP budgets and AI policy settings. [Worker permissions and isolation](../docs/SECURITY.md#phase-8b-ai-security-and-governance)
 
+Use `.\scripts\NexusRAG-Services.ps1 -Action RestartApi -ApiPort 8000 -FrontendPort 5173` from the workspace root to restart only the managed API. Its startup log records `mcp_login_verified` when the restricted login passes the privilege check. An unavailable login leaves MCP requests fail-closed.
+
+Monitoring retains up to `NEXUSRAG_METRICS_SAMPLE_LIMIT` events within `NEXUSRAG_METRICS_RETENTION_SECONDS` in each API process. The defaults are 4,096 events and one hour. The dashboard shows the last 50 traces. HTTP operation and internal stage counts overlap. Approval execution counts are requests, including successful idempotent replies. Provider token totals cover only attempts that returned the relevant count. Cost and memory measurements are unavailable.
+
 The development stack uses PostgreSQL 17 via `compose.yaml`, FastAPI on `127.0.0.1:8000`, and Vite on `127.0.0.1:5173`. Compose binds the database port to loopback and keeps data in a named volume. The official image provides pgvector for the Phase 4 migration.
 
 ## Preserve an existing development database

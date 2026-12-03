@@ -15,6 +15,7 @@ class Permission(StrEnum):
     ROLES_ASSIGN = "roles:assign"
     DEPARTMENTS_MANAGE = "departments:manage"
     AUDIT_READ = "audit:read"
+    MONITORING_READ = "monitoring:read"
     DOCUMENT_READ = "documents:read"
     DOCUMENT_MANAGE = "documents:manage"
     DOCUMENT_PERMISSIONS = "documents:permissions"

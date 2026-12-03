@@ -19,6 +19,7 @@ from nexusrag.errors import ApiError
 from nexusrag.mcp_transport import FRAME_LIMIT, bounded_stdio_client, frame_rejected
 from nexusrag.schemas.agents import AgentEvent
 from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, LocalBinding
+from nexusrag.services.observability import record
 
 logger = logging.getLogger("nexusrag")
 _SLOTS = BoundedSemaphore(1)
@@ -149,7 +150,7 @@ class LocalMcpClient:
             outcome = "cancelled"
             raise
         except ApiError as error:
-            outcome = "denied" if error.status in {401, 403, 404} else "failed"
+            outcome = "timed_out" if error.status == 504 else "denied" if error.status in {401, 403, 404} else "failed"
             raise
         except Exception as error:
             if frame_rejected(error):
@@ -162,6 +163,7 @@ class LocalMcpClient:
 
     def _record(self, name, outcome, start):
         duration = round((perf_counter() - start) * 1000, 2)
+        record("mcp", "failed" if outcome == "rejected" else outcome, duration, tool=name)
         if self.on_event is not None:
             self.on_event(AgentEvent(source="mcp", tool=name, outcome=outcome, duration_ms=duration))
         logger.info("mcp_tool_execution", extra={"request_fields": {

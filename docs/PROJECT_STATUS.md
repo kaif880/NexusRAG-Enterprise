@@ -1,8 +1,18 @@
 # Project status
 
-**Phase 8B AI security and governance on Windows · 4 December 2026**
+**Phase 9 lightweight LLMOps and observability on Windows · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 9 lightweight LLMOps and observability
+
+Started from `951a26b`. The Observability page uses the administrator-only metrics endpoint for request outcomes, nearest-rank p50 and p95 latency, timeouts, resource-limit outcomes, provider-reported tokens, and recent correlated traces. Coverage includes search, retrieval, the grounded-answer API, model generation, agent requests, MCP tools, investigations, and approval execution. The in-memory window defaults to one hour and 4,096 events per API process. Cost, memory, and unreported token counts are unavailable.
+
+Restarted only the Windows development API, verified the dedicated MCP login against the configured PostgreSQL database on port 55433, and passed API, frontend, and CORS smoke checks. The existing frontend and workers kept their process IDs. The monitoring UI passed **35 frontend route tests**, lint, typecheck, and a production build.
+
+The focused backend verification passed **22 tests** across the initial run and final rerun of the two integration checks. The tests verified one authenticated investigation with four real MCP tool outcomes, keyword retrieval, and concurrent and replayed approval calls. The monitoring endpoint correlated them to their request IDs, denied unauthorized readers, and excluded source and ticket content. Investigation synthesis was deterministic, and token handling was verified with mocked Ollama replies.
+
+The worker's shared OS identity and cross-department SQL read access remain Phase 10 risks. Linux, hosted CI, and real Gemma telemetry verification remain open. [Security boundaries](SECURITY.md#phase-9-monitoring-boundary) · [Runtime setup](../infrastructure/README.md#provision-the-mcp-login)
 
 ## Phase 8B AI security and governance
 

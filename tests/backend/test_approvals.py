@@ -110,6 +110,11 @@ def test_scoped_two_person_approval_and_concurrent_execution(approval_case):
     execution = call_twice("execute")
     assert all(r.status_code == 200 and r.json()["state"] == "executed" for r in execution)
     assert client.post(path + "/execute", headers=admin).json()["outcome"] == "plan_recorded"
+    metrics = client.get(BASE + "/monitoring/metrics", headers=admin).json()
+    for response in execution:
+        assert any(trace["operation"] == "approval_execution" and trace["outcome"] == "succeeded"
+                   and trace["request_id"] == response.headers["x-request-id"] for trace in metrics["traces"])
+    assert path.rsplit("/", 1)[-1] not in str(metrics)
     view = client.get(f"{INCIDENTS}/{incident_id}", headers=engineer).json()
     assert (view["status"], view["version"]) == ("open", 2)
     with ingestion.database.sessions() as db:

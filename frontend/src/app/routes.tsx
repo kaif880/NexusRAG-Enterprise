@@ -13,6 +13,7 @@ import { ProfilePage } from '../features/identity/ProfilePage'
 import { UsersPage } from '../features/identity/UsersPage'
 import { KnowledgePage } from '../features/knowledge/KnowledgePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
+import { ObservabilityPage } from '../features/observability/ObservabilityPage'
 import { SettingsPage } from '../features/preferences/SettingsPage'
 import { SearchPage } from '../features/search/SearchPage'
 import { WorkflowsPage } from '../features/workflows/WorkflowsPage'
@@ -34,6 +35,7 @@ const readyPages = {
   workflows: WorkflowsPage,
   incidents: IncidentsPage,
   approvals: ApprovalsPage,
+  observability: ObservabilityPage,
 }
 
 function ModulePage({ module }: { module: AppModule }) {

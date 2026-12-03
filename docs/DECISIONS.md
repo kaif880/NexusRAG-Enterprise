@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 9 process-local observability
+
+Keep a bounded in-memory window in the API process. Use the existing request UUID for HTTP and operation traces, and expose an administrator-only typed snapshot. Use nearest-rank percentiles over retained samples. Keep the event schema restricted to operation, outcome, timing, allowlisted tool and model family, and numeric provider usage. No monitoring service, database tables, or model calls are needed to serve metrics. A deployment with multiple API processes gets a separate window per process.
+
 ## Phase 8B MCP and governance boundaries
 
 Keep the SDK sessions and tool contracts while enforcing frame and session bounds in the local stdio transport. Fail closed without a configured restricted worker login. Move tool outcome auditing to the parent so the worker does not need audit writes. Reuse the existing audit API with category filtering. Keep policy admission and resource limits local to each API process.

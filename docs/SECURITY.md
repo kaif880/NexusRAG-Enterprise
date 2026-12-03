@@ -1,5 +1,9 @@
 # Security
 
+## Phase 9 monitoring boundary
+
+`GET /api/v1/monitoring/metrics` checks current `monitoring:read` permission, granted to administrators, and responds with `Cache-Control: no-store`. Retained traces use the server-generated request UUID, a fixed operation and outcome, duration, and when applicable an allowlisted tool or model family. Prompts, answers, queries, source content, user and ticket identifiers, credentials, and raw errors never enter the collector. Limits and telemetry apply per API process. The Phase 8B worker still shares the API's OS identity and its database grants allow raw retrieval-table reads across departments. OS sandboxing, Linux and hosted CI verification, and real-model adversarial evaluation remain open for Phase 10.
+
 ## Phase 8B AI security and governance
 
 The local MCP transport bounds both directions before JSON parsing. It reads in fixed blocks, caps frame length and total incoming session bytes, rejects invalid or incomplete frames, and accepts only JSON-RPC replies from the fixed worker. Worker output is independently validated against authorized database records before use. The inherited environment is restricted, and the API records sanitized transport outcomes using its own database connection.

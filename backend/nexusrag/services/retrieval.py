@@ -7,6 +7,7 @@ from nexusrag.repositories.hybrid_queries import search_hybrid, search_keyword
 from nexusrag.schemas.embeddings import RankedHit, SemanticHit, SemanticQuery, SemanticResults
 from nexusrag.services.authentication import unauthorized
 from nexusrag.services.identity import load_user
+from nexusrag.services.observability import measure_retrieval
 
 
 def normalized_query(value: str) -> str:
@@ -35,6 +36,7 @@ def current_search_actor(db, user_id):
     return actor
 
 
+@measure_retrieval
 def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None, per_version=False) -> SemanticResults:
     start = perf_counter()
     vector = encode_query(model, normalized_query(body.query))
@@ -52,6 +54,7 @@ def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None
     return SemanticResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
 
 
+@measure_retrieval
 def ranked_search(db, user_id, body: SemanticQuery, model=None, *, reauthorize=None) -> list[RankedHit]:
     query = normalized_query(body.query)
     vector = encode_query(model, query) if model is not None else None

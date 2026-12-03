@@ -22,7 +22,8 @@ NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science c
 | 7C · Evidence-backed resolution recommendations | Prioritized, typed proposals with runbook citations, prerequisites, risk, verification, and rollback guidance | Grounded proposals are displayed separately from hypotheses and unsupported selections are discarded |
 | 8A · Human-in-the-loop approvals | Signed incident proposals, separate requester and reviewer, and explicit ticket-history recording | A reviewer approves and records a proposal while stale, unauthorized, and duplicate operations fail closed |
 | 8B · AI security and governance | Bounded MCP stdio, restricted worker grants, request and resource budgets, and categorized audit events | Malformed peers, excessive privileges, policy denials, and approval regressions are exercised |
-| Later · Evaluation and administration | Expanded evaluations, observability, costs, and administration dashboard | Evaluation records include citation quality, authorization failures, prompt injection handling, latency, and cost |
+| 9 · Lightweight LLMOps and observability | Bounded process-local operation metrics, model usage, and request-correlated monitoring | Authenticated requests and real MCP tools produce sanitized traces under administrator-only access |
+| 10 · Security follow-up | Review the residual worker, multi-process governance, and real-model security boundaries | Verify any stronger isolation and document remaining platform and deployment boundaries |
 
 Phases 6A through 6D cover the read-only workflow foundation. Phase 7A supplies the ticket lifecycle and Phase 7B adds read-only investigation. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
 

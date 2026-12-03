@@ -25,6 +25,7 @@ from nexusrag.services.answer_provider import AnswerProvider
 from nexusrag.services.answers import answer_from_sources, answer_question, collect_sources, validate_citations
 from nexusrag.services.audit import record_event
 from nexusrag.services.investigations import investigate
+from nexusrag.services.observability import measure
 from nexusrag.services.retrieval import semantic_search
 
 T = TypeVar("T")
@@ -116,7 +117,8 @@ class AgentTools:
         if action == "investigate":
             if request.incident_id is None:
                 raise ApiError(422, "invalid_agent_request", "Choose an incident to investigate.")
-            return InvestigationResult(data=await investigate(self, client, request.incident_id))
+            with measure("investigation"):
+                return InvestigationResult(data=await investigate(self, client, request.incident_id))
         filters = {"collection_id": request.collection_id, "document_id": request.document_id}
         if action == "retrieve":
             return RetrievalResult(data=await self.verified_search(client, SearchArguments(query=request.query, **filters)))

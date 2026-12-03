@@ -17,13 +17,14 @@ const admin: AuthContextValue = {
   state: { kind: 'authenticated', user: {
     id: 'test-admin', display_name: 'Route Test Admin', email: 'routes@example.com', is_active: true,
     department_id: null, department_name: null, roles: ['admin'],
-    permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read',
+    permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read', 'monitoring:read',
       'users:manage', 'roles:assign', 'departments:manage', 'documents:read', 'documents:manage', 'documents:permissions',
       'incidents:read', 'incidents:write', 'approvals:request', 'approvals:decide'],
   } },
   retry: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), refreshProfile: vi.fn(),
   request: async <T,>(path: string) => {
     if (path === '/roles') return [] as T
+    if (path === '/monitoring/metrics') return { retention_seconds: 3600, sample_limit: 4096, operations: [], models: [], traces: [] } as T
     if (path === '/documents/limits') return { max_file_bytes: 1024, max_files: 3, formats: ['txt'] } as T
     return { items: [], total: 0, offset: 0, limit: 20 } as T
   },
@@ -55,6 +56,23 @@ afterEach(() => {
 })
 
 describe('route composition', () => {
+  it('shows recorded monitoring metrics and identifies unavailable measurements', async () => {
+    renderApp('/observability', appRoutes, { ...admin, request: async <T,>(path: string) => {
+      if (path !== '/monitoring/metrics') return admin.request<T>(path)
+      return {
+        retention_seconds: 3600, sample_limit: 4096,
+        operations: [{ operation: 'agent', count: 2, failed: 1, success_rate: .5,
+          timeouts: 1, resource_limits: 0, p50_ms: 8, p95_ms: 32 }],
+        models: [], traces: [{ request_id: 'synthetic-request', operation: 'mcp',
+          tool: 'incident_details', model: null, outcome: 'succeeded', duration_ms: 8 }],
+      } as T
+    } })
+    expect(await screen.findByText('50.0%')).toBeTruthy()
+    expect(screen.getByText('32 ms')).toBeTruthy()
+    expect(screen.getByText('synthetic-request')).toBeTruthy()
+    expect(screen.getByText(/Token counts are unavailable/)).toBeTruthy()
+  })
+
   it.each(modules)('renders $title with an active navigation link', async ({ id, path, title }) => {
     renderApp(path)
     const main = screen.getByRole('main')

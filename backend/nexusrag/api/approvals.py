@@ -47,5 +47,8 @@ def submit(body: SubmitProposal, request: Request, db: Db, actor: Submit, settin
 @router.post("/{proposal_id}/{action}")
 def advance(proposal_id: UUID, action: Literal["approve", "reject", "execute"], request: Request, db: Db,
             actor: Decide, settings: AuthSettings, credentials: Credentials, _schema: Schema) -> ProposalSummary:
-    return approvals.advance(db, actor, settings, proposal_id, action, request_id(request),
-                             lambda: get_current_user(settings, db, credentials))
+    result = approvals.advance(db, actor, settings, proposal_id, action, request_id(request),
+                               lambda: get_current_user(settings, db, credentials))
+    if action == "execute" and result.state != "executed":
+        request.state.monitoring_outcome = "failed"
+    return result

@@ -18,6 +18,7 @@ def error_response(
     message: str,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
+    request.state.error_code = code
     error = ErrorResponse(code=code, message=message, request_id=request.state.request_id)
     response = JSONResponse(status_code=status_code, content=error.model_dump(), headers=headers)
     response.headers["Cache-Control"] = "no-store"

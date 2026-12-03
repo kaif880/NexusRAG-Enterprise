@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     mcp_frame_bytes: int = Field(default=65536, ge=8192, le=65536)
     mcp_cpu_seconds: int = Field(default=90, ge=15, le=180)
     mcp_memory_mib: int = Field(default=768, ge=256, le=1536)
+    metrics_retention_seconds: int = Field(default=3600, ge=60, le=86400)
+    metrics_sample_limit: int = Field(default=4096, ge=100, le=10000)
 
     @field_validator("answer_ollama_origin")
     @classmethod
