@@ -123,7 +123,7 @@ def test_scoped_two_person_approval_and_concurrent_execution(approval_case):
         assert len(history) == 1 and history[0].resolution is None
         events = db.scalars(select(AuditEvent).where(AuditEvent.target_id == UUID(path.rsplit("/", 1)[-1]))).all()
         assert sum(e.action == "approval_executed" for e in events) == 1
-    with pytest.raises(DBAPIError, match="Cannot downgrade while action proposals exist"):
+    with pytest.raises(DBAPIError, match="Cannot remove MCP row security while a worker login is enrolled"):
         migration(ingestion.database, command.downgrade, "20261203_0005")
 
 

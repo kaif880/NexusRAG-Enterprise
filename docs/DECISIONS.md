@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 10A database worker authorization
+
+Keep private stdio MCP while binding the dedicated login to current session scope in PostgreSQL. Use an enrolled login, a narrowly projected worker identity, and security-definer row predicates with a fixed search path. Application pool roles retain their existing access. Refuse to downgrade while worker logins are enrolled so a rollback does not silently reopen raw reads. Keep Python I/O restrictions as defense in depth and track native process isolation separately.
+
 ## Phase 9 process-local observability
 
 Keep a bounded in-memory window in the API process. Use the existing request UUID for HTTP and operation traces, and expose an administrator-only typed snapshot. Use nearest-rank percentiles over retained samples. Keep the event schema restricted to operation, outcome, timing, allowlisted tool and model family, and numeric provider usage. No monitoring service, database tables, or model calls are needed to serve metrics. A deployment with multiple API processes gets a separate window per process.

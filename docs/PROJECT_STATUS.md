@@ -1,8 +1,18 @@
 # Project status
 
-**Phase 9 lightweight LLMOps and observability on Windows · 4 December 2026**
+**Phase 10A enterprise security hardening on Windows · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 10A enterprise security hardening
+
+Started from `d5159b8`. PostgreSQL enforces MCP visibility from a verified live session and current role and department. The dedicated login no longer reads raw authentication sessions, credential columns, approval or audit data, or unrelated versions and jobs. Direct SQL tests verified organization access, cross-department exclusion, mismatched session denial, role-switch denial, and failure when row security is disabled. Real MCP investigation verified incident and published document scope, evidence revocation, and sanitized telemetry. The cached MiniLM agent regression rejected malicious and stale tool output using a deterministic answer provider.
+
+Verified the earlier protected archive and created and inspected a fresh checksummed custom backup before atomically applying `20261204_0008` and enrolling the existing role on port 55433. The active worker returned zero unbound documents, incidents, or users. Real MCP handshake, API restart with scoped login verification, readiness, frontend, and CORS smoke passed.
+
+**37 focused backend tests passed** across the Windows verification runs. The checks covered session replay, RBAC, upload bounds and path traversal, document permissions and citations, worker lifecycle and malformed replies, approval races and rollback, and telemetry privacy. No Gemma inference ran.
+
+Windows verified the Python file, socket, and process access checks. These checks and the existing process resource controls leave native code, external OS networking, and same-user access outside their boundary. Windows AppContainer and Linux UID and namespace isolation were evaluated and remain unverified deployment work. Real LLM adversarial evaluation and hosted CI remain open. [Security boundaries](SECURITY.md#phase-10a-worker-authorization)
 
 ## Phase 9 lightweight LLMOps and observability
 

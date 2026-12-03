@@ -8,20 +8,22 @@ import anyio
 from mcp import types
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 
 from nexusrag.config.settings import Settings
 from nexusrag.embeddings.model import EmbeddingModel
 from nexusrag.errors import ApiError
 from nexusrag.mcp_transport import bounded_worker_stdin
+from nexusrag.models.documents import Document
 from nexusrag.repositories.database import Database
-from nexusrag.repositories.mcp_database import require_restricted_worker
+from nexusrag.repositories.mcp_database import bind_worker_scope, require_restricted_worker
 from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, DocumentLookup, LocalBinding, ToolHealth
 from nexusrag.security.worker_limits import apply_worker_limits
+from nexusrag.security.worker_access import restrict_python_access
 from nexusrag.services.agent_tools import AgentTools
-from nexusrag.services.authentication import user_for_session
-from nexusrag.services.documents import details
+from nexusrag.services.authentication import unauthorized
+from nexusrag.services.identity import load_user
 from nexusrag.services import investigation_sources
 
 
@@ -69,9 +71,13 @@ def create_server(tools: AgentTools, isolation):
                         )
                     elif name == "document_lookup":
                         def lookup(db, actor):
-                            item = details(db, actor, args.document_id, tools.request_id, audit_denial=False)
-                            return DocumentLookup(document_id=item.id, title=item.title, collection_id=item.collection_id,
-                                                  current_version_id=item.current_version_id)
+                            item = db.execute(select(
+                                Document.id.label("document_id"), Document.title, Document.collection_id,
+                                Document.current_version_id,
+                            ).where(Document.id == args.document_id)).mappings().one_or_none()
+                            if item is None:
+                                raise ApiError(404, "document_resource_not_found", "The requested document was not found.")
+                            return DocumentLookup.model_validate(item)
 
                         result = await tools.read(lookup)
                     elif name == "service_health":
@@ -100,13 +106,24 @@ async def main():
     url = make_url(binding.database_url.get_secret_value())
     if url.drivername != "postgresql+psycopg" or url.host not in {"127.0.0.1", "::1"} or url.query:
         raise ValueError("The local worker requires a loopback PostgreSQL configuration.")
-    database = Database(url)
+    model = EmbeddingModel(Settings(_env_file=None, embedding_threads=1))
+    restrict_python_access(model.directory)
+    # Native libpq uses only the configured numeric loopback endpoint and does
+    # not need TLS client certificates or a GSS service discovery on this path.
+    database = Database(url.update_query_dict({"sslmode": "disable", "gssencmode": "disable"}))
     try:
         with database.engine.begin() as connection:
             connection.execute(text("SET LOCAL statement_timeout = '5s'"))
             require_restricted_worker(connection)
-        tools = AgentTools(database, lambda db: user_for_session(db, binding.user_id, binding.family_id, restricted=True),
-                           binding.request_id, EmbeddingModel(Settings(_env_file=None, embedding_threads=1)),
+        def authenticate(db):
+            bind_worker_scope(db, binding.user_id, binding.family_id)
+            actor = load_user(db, binding.user_id, restricted=True)
+            if actor is None or not actor.is_active:
+                raise unauthorized()
+            return actor
+
+        tools = AgentTools(database, authenticate,
+                           binding.request_id, model,
                            None, binding.embeddings_enabled, audit_denials=False)
         isolation = ("windows_job" if job is not None else "windows_parent_only") if sys.platform == "win32" else "posix_rlimit"
         server = create_server(tools, isolation)

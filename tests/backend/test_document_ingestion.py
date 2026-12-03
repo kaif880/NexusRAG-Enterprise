@@ -22,7 +22,7 @@ from nexusrag.ingestion.worker import Worker
 from nexusrag.main import create_app
 from nexusrag.models.documents import DocumentChunk, DocumentVersion, IngestionJob
 from nexusrag.models.identity import AuditEvent, Department
-from nexusrag.repositories.mcp_database import provision_worker
+from nexusrag.repositories.mcp_database import provision_worker, unenroll_worker
 from nexusrag.schemas.identity import UserCreate
 from nexusrag.security.permissions import RoleCode
 from nexusrag.services.identity import create_user
@@ -162,6 +162,7 @@ def document_app(scratch_database):
                 yield client, Worker(scratch_database, settings), admin, engineer, finance, reader, departments, members
     finally:
         with scratch_database.engine.begin() as db:
+            unenroll_worker(db, username)
             raw = db.connection.driver_connection
             identifier = sql.Identifier(username)
             raw.execute(sql.SQL("DROP OWNED BY {}").format(identifier))

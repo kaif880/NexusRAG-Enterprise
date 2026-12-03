@@ -1,4 +1,5 @@
 from dataclasses import replace
+import os
 import sys
 from uuid import uuid4
 
@@ -13,12 +14,27 @@ from sqlalchemy.orm import Session
 from nexusrag.errors import ApiError
 from nexusrag.mcp_client import LocalMcpClient
 from nexusrag.schemas.mcp import BINDING_ENV, HealthArguments, LocalBinding, TOOL_SCHEMAS
-from nexusrag.repositories.mcp_database import require_restricted_worker
+from nexusrag.repositories.mcp_database import bind_worker_scope, require_restricted_worker
 from nexusrag.security.credentials import read_access_token
-from nexusrag.services.authentication import user_for_session
+from nexusrag.security.worker_access import access_policy
+from nexusrag.services.identity import load_user
 from test_document_ingestion import collection, document_app  # noqa: F401
 from test_embeddings import add
 from test_postgres_identity import migration, scratch_database  # noqa: F401
+
+
+def test_worker_python_policy_denies_unrelated_io(tmp_path):
+    models = tmp_path / "models"
+    check = access_policy(models)
+    check("open", (models / "model.onnx", "r", os.O_RDONLY))
+    for event, args in (
+        ("open", (tmp_path / "backend.env", "r", os.O_RDONLY)),
+        ("open", (models / "model.onnx", "w", os.O_WRONLY)),
+        ("socket.connect", (None, ("192.0.2.1", 443))),
+        ("subprocess.Popen", ("synthetic",)),
+    ):
+        with pytest.raises(PermissionError):
+            check(event, args)
 
 
 @pytest.mark.postgres
@@ -38,7 +54,15 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
         with engine.connect() as db:
             require_restricted_worker(db)
             with Session(db) as session:
-                assert user_for_session(session, user, family, restricted=True).roles
+                assert session.scalar(text("SELECT count(*) FROM documents")) == 0
+                bind_worker_scope(session, user, family)
+                assert load_user(session, user, restricted=True).roles
+                assert session.scalars(text("SELECT title FROM documents")).all() == ["public.txt"]
+                admin_id, _ = read_access_token(ingestion.settings, admin["Authorization"].split()[1])
+                bind_worker_scope(session, admin_id, family)
+                assert session.scalar(text("SELECT count(*) FROM documents")) == 0
+                bind_worker_scope(session, user, uuid4())
+                assert session.scalar(text("SELECT count(*) FROM documents")) == 0
     finally:
         engine.dispose()
 
@@ -84,11 +108,16 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
     try:
         with worker_engine.connect() as db:
             require_restricted_worker(db)
-        for query in ("SELECT password_hash FROM users", "SELECT token_hash FROM refresh_sessions",
+        for query in ("SELECT password_hash FROM users", "SELECT family_id FROM refresh_sessions",
+                      "SELECT token_hash FROM refresh_sessions", "SELECT * FROM mcp_guard.logins",
+                      "SELECT preview_text FROM document_versions", "SET ROLE postgres",
                       "SELECT id FROM action_proposals", "UPDATE incidents SET title='synthetic'", "DELETE FROM audit_events"):
             with pytest.raises(ProgrammingError), worker_engine.begin() as db:
                 db.execute(text("SET TRANSACTION READ WRITE"))
                 db.execute(text(query))
+        with pytest.raises(ProgrammingError), worker_engine.begin() as db:
+            db.execute(text("SET LOCAL row_security = off"))
+            db.execute(text("SELECT title FROM documents"))
     finally:
         worker_engine.dispose()
     with ingestion.database.engine.connect() as db, pytest.raises(ValueError, match="excessive privileges"):

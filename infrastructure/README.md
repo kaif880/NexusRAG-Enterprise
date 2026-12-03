@@ -4,7 +4,7 @@
 
 Use a fresh login name and a generated password. Configure `NEXUSRAG_MCP_DATABASE_URL` in protected local configuration with the same numeric-loopback host, port, and database as `NEXUSRAG_DATABASE_URL`. Set `NEXUSRAG_MCP_PROVISION_URL` temporarily through a protected environment. The provisioning connection needs role creation and grant privileges on that database. From the workspace root, run `.\.venv\Scripts\python.exe -B scripts/provision-mcp-worker.py` and remove the provisioning variable afterward.
 
-The script adds only a distinct PostgreSQL login and scoped grants. An existing login is kept intact. The API uses the configured login on its next start. See the sample environment file for the MCP budgets and AI policy settings. [Worker permissions and isolation](../docs/SECURITY.md#phase-8b-ai-security-and-governance)
+For a new login, migrate to the current revision first. For an existing Phase 9 deployment with a dedicated login, verify a protected backup and run the same script with `--upgrade-existing`. It applies revision `20261204_0008` and replaces the old grants in one transaction. If restoring a pre-Phase 10A backup, keep the old worker login disabled until row authorization and scoped grants are restored. See the sample environment file for MCP budgets and AI policy settings. [Worker permissions and isolation](../docs/SECURITY.md#phase-10a-worker-authorization)
 
 Use `.\scripts\NexusRAG-Services.ps1 -Action RestartApi -ApiPort 8000 -FrontendPort 5173` from the workspace root to restart only the managed API. Its startup log records `mcp_login_verified` when the restricted login passes the privilege check. An unavailable login leaves MCP requests fail-closed.
 
