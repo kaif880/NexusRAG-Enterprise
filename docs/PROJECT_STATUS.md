@@ -1,12 +1,18 @@
 # Project status
 
-**Phase 5A verified on the live pgvector database · 3 December 2026**
+**Phase 5B verified with a local model on synthetic data · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
 
+## Phase 5B grounded answers
+
+The authenticated `POST /api/v1/answers` endpoint uses exact MiniLM retrieval and an opt-in loopback-only Ollama provider. It validates each quotation and rechecks source access and the user session before returning citations. The default development configuration leaves answer generation off. Local verification reused the cached Gemma 3 4B model on `D:`, with a 1,024-token context and a 150-second timeout on this 8 GiB host.
+
+**12 targeted backend tests passed.** Mocked provider tests covered local-only routing, deadlines, citation rejection, excluded passages, prompt injection filtering, and permission changes during inference. A separate real Ollama test generated an answer to a synthetic account-recovery question, verified the quote and its document and version references, and took 134.22 seconds end to end. Pip dependency validation passed. Live readiness, OpenAPI, and the smoke script passed against the isolated Phase 5B API and the existing frontend. [Local setup](../README.md#grounded-answers-api)
+
 ## Phase 5A hybrid retrieval
 
-The Phase 4 baseline is committed locally as `df25d26`. Phase 5A adds PostgreSQL full-text search, reciprocal rank fusion with exact MiniLM search, and Keyword and Hybrid choices in Intelligent Search. The saved exact semantic result ranked first more often, so Semantic remains the default. Search preserves collection and document permissions, current version checks, and version-specific source links. A separate cross-encoder model was deferred.
+The Phase 4 baseline is committed locally as `df25d26`, and the verified Phase 5A checkpoint is `a18a18c`. Phase 5A adds PostgreSQL full-text search, reciprocal rank fusion with exact MiniLM search, and Keyword and Hybrid choices in Intelligent Search. The saved exact semantic result ranked first more often, so Semantic remains the default. Search preserves collection and document permissions, current version checks, and version-specific source links. A separate cross-encoder model was deferred.
 
 The targeted backend run passed **11 tests**, including Alembic upgrade, downgrade and metadata parity, keyword coverage, published versions, and collection and document permissions. All **36 frontend tests**, ESLint, TypeScript, and the production build passed. Managed startup and smoke passed on isolated API and frontend ports `18082` and `15175`. Keyword and hybrid returned zero forbidden or inactive sources on the 32-query fixture. [Measured results](RETRIEVAL_EVALUATION.md#phase-5a-keyword-and-hybrid-results--3-december-2026)
 

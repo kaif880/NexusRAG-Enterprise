@@ -4,7 +4,7 @@ from sqlalchemy import and_, exists, or_, select, true
 from sqlalchemy.orm import Session
 
 from nexusrag.errors import ApiError
-from nexusrag.models.documents import Document, DocumentAccess, DocumentCollection, DocumentVersion, IngestionJob
+from nexusrag.models.documents import Document, DocumentAccess, DocumentChunk, DocumentCollection, DocumentVersion, IngestionJob
 from nexusrag.models.identity import User
 from nexusrag.schemas.documents import CollectionView, DocumentView, JobView, VersionView
 from nexusrag.security.permissions import RoleCode
@@ -51,6 +51,18 @@ def published_search_filters(actor: User, collection_id=None, document_id=None):
     if document_id is not None:
         predicates.append(Document.id == document_id)
     return predicates
+
+
+def published_chunks(db: Session, actor: User, chunk_ids):
+    rows = db.execute(select(
+        Document.id.label("document_id"), Document.title, DocumentChunk.id.label("chunk_id"),
+        DocumentChunk.version_id, DocumentChunk.text, DocumentChunk.source,
+    ).select_from(DocumentChunk).join(
+        Document, Document.current_version_id == DocumentChunk.version_id,
+    ).join(DocumentCollection, Document.collection_id == DocumentCollection.id).join(
+        IngestionJob, IngestionJob.version_id == DocumentChunk.version_id,
+    ).where(*published_search_filters(actor), DocumentChunk.id.in_(chunk_ids))).mappings()
+    return {row["chunk_id"]: row for row in rows}
 
 
 def denied(db: Session, actor: User, request_id: UUID, item_id: UUID):

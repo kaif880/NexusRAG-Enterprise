@@ -137,6 +137,22 @@ Run the Phase 5A comparison on the existing synthetic fixture from the project v
 .\.venv\Scripts\python.exe .\scripts\evaluate-retrieval.py --hybrid
 ```
 
+## Grounded answers API
+
+Answer generation is opt-in. Start an existing Ollama runtime with an already cached local GGUF model. Keep the cache on the workspace drive and use loopback with cloud features disabled. For the local verification layout on Windows, run this in a separate terminal from the repository root.
+
+```powershell
+$env:OLLAMA_MODELS = Join-Path (Get-Location) '.local\ollama-models'
+$env:OLLAMA_HOST = '127.0.0.1:11435'
+$env:OLLAMA_NO_CLOUD = '1'
+$env:OLLAMA_NUM_PARALLEL = '1'
+ollama serve
+```
+
+In the ignored `backend/.env`, enable embeddings and set `NEXUSRAG_ANSWER_PROVIDER=ollama`, `NEXUSRAG_ANSWER_OLLAMA_ORIGIN=http://127.0.0.1:11435`, and `NEXUSRAG_ANSWER_MODEL=gemma3:4b` for the cached model used in verification. For a memory-constrained host, set `NEXUSRAG_ANSWER_CONTEXT_TOKENS=1024` and `NEXUSRAG_ANSWER_TIMEOUT_SECONDS=150`. Restart the API to load those settings.
+
+Send `POST /api/v1/answers` with a bearer access token and JSON containing `question`, plus optional `collection_id` or `document_id`. The endpoint returns verified quotations and source references or an insufficient-evidence response. The Swagger page documents the request and response. The integration test uses synthetic documents and runs only with `NEXUSRAG_RUN_LLM_TESTS=1` and a local Gemma server on port `11435`.
+
 ## Local checks
 
 Run from the repository root. Start both servers before running the smoke check.

@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 5B grounded answers
+
+Use an opt-in provider interface with a loopback-only Ollama adapter. Validate an installed GGUF model before supplying authorized excerpts. Disable proxies and redirects, use bounded input and output, enforce an inference deadline, and allow one local inference at a time per application process. The application has no model download or tool execution path.
+
+Use exact MiniLM retrieval for answer context. Separate instructions from user questions and excerpts, filter common instruction-injection patterns, and require structured selections of short verbatim quotes. Construct the answer and citations from verified document spans. Recheck the session, publication, and permissions before returning cited text. This keeps the answer extractive and provides an explicit insufficient-evidence response when it cannot be verified.
+
 ## Phase 5A full-text and hybrid retrieval
 
 Use PostgreSQL English full-text search over existing published chunks and a GIN expression index. Search terms use PostgreSQL lexemes joined with OR, with cover-density ranking for keyword matches. Retrieve one best chunk or passage per version in each channel and fuse ranks with `1 / (60 + rank)`. Each channel contributes up to four times the requested result count, with a floor of 20 candidates. Both channels run in one SQL statement and apply collection, document, publication, archival, and request filters before ranking. Prefer the semantic source where both channels find the same version.

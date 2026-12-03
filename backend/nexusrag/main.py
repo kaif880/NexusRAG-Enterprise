@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
 from nexusrag.api.administration import router as administration_router
+from nexusrag.api.answers import router as answers_router
 from nexusrag.api.auth import router as auth_router
 from nexusrag.api.documents import router as documents_router
 from nexusrag.api.embeddings import router as embeddings_router
@@ -28,6 +29,7 @@ from nexusrag.repositories.database import Database
 from nexusrag.schemas.errors import ErrorResponse
 from nexusrag.security.credentials import dummy_hash
 from nexusrag.security.rate_limit import LoginLimiter
+from nexusrag.services.answer_provider import OllamaAnswerProvider
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -59,12 +61,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.database = database
     app.state.login_limiter = LoginLimiter()
     app.state.embedding_model = EmbeddingModel(settings)
+    app.state.answer_provider = OllamaAnswerProvider(settings) if settings.answer_provider == "ollama" else None
     app.include_router(health_router)
     app.include_router(readiness_router)
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(administration_router, prefix="/api/v1")
     app.include_router(documents_router, prefix="/api/v1")
     app.include_router(embeddings_router, prefix="/api/v1")
+    app.include_router(answers_router, prefix="/api/v1")
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(IntegrityError, handle_integrity_error)
     for database_error in (OperationalError, InterfaceError, TimeoutError):

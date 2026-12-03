@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 5B grounded answers
+
+`POST /api/v1/answers` requires a valid bearer session with document read permission. It accepts a `question` and optional `collection_id` and `document_id` filters. Exact MiniLM search selects bounded passages from current, accessible published versions. The Ollama provider receives the question and numbered excerpts. It selects verbatim evidence quotes in JSON.
+
+The API checks source numbers and exact character spans, then rechecks the user session, publication status, and permissions. The response contains an extractive answer with document, version, chunk, source locations, and quote offsets. Missing or unverifiable evidence produces an `insufficient_evidence` response. Provider errors and timeouts produce sanitized API errors. Answer generation has no tool hooks or external provider.
+
 ## Phase 5A hybrid retrieval
 
 `POST /api/v1/hybrid/search` ranks published chunk text with PostgreSQL full-text search and combines it with the exact MiniLM cosine ranking. `POST /api/v1/keyword/search` uses the full-text channel on its own. Both accept the same query, collection, document, and result-count fields as the semantic endpoint.

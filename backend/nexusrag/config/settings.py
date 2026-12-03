@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -41,6 +42,22 @@ class Settings(BaseSettings):
     embedding_threads: int = Field(default=2, ge=1, le=8)
     embedding_max_attempts: int = Field(default=3, ge=1, le=10)
     semantic_max_top_k: int = Field(default=20, ge=5, le=50)
+    answer_provider: Literal["disabled", "ollama"] = "disabled"
+    answer_ollama_origin: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
+    answer_model: str | None = None
+    answer_timeout_seconds: int = Field(default=60, ge=1, le=180)
+    answer_context_tokens: int = Field(default=2048, ge=1024, le=4096)
+
+    @field_validator("answer_ollama_origin")
+    @classmethod
+    def require_loopback_ollama(cls, origin: AnyHttpUrl) -> AnyHttpUrl:
+        if (
+            origin.scheme != "http" or origin.host not in {"127.0.0.1", "[::1]"}
+            or origin.path not in (None, "/") or origin.username is not None or origin.password is not None
+            or origin.query is not None or origin.fragment is not None
+        ):
+            raise ValueError("Ollama must use a numeric HTTP loopback origin.")
+        return origin
 
     @field_validator("cors_origins")
     @classmethod
@@ -60,6 +77,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_services(self) -> "Settings":
         self.db_url()
+        if self.answer_provider == "ollama" and (
+            not self.answer_model or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,99}", self.answer_model)
+            or "cloud" in self.answer_model.lower()
+        ):
+            raise ValueError("Configure a locally installed Ollama model tag.")
         if self.document_chunk_overlap > self.document_chunk_size // 2:
             raise ValueError("Document chunk overlap must be at most half the chunk size.")
         if not self.document_storage_dir.resolve().is_relative_to(WORKSPACE / ".local"):
