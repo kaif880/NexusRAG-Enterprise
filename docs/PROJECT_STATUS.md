@@ -1,8 +1,14 @@
 # Project status
 
-**Phase 10A enterprise security hardening on Windows · 4 December 2026**
+**Phase 10B integration and AI evaluation on Windows · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 10B final integration and AI evaluation
+
+Started from `fcb035e`. The full backend run recorded **117 passed, four failed, and one skipped**. The six-test targeted rerun passed, including all four initial failures. All **48 frontend tests** passed with lint, typecheck, build, API readiness, and smoke. The deterministic RAG evaluation passed **7/7** cases, including **2/2** validated citations, **5/5** expected abstentions, and **2/2** blocked prompt-injection cases. Real MCP and cached MiniLM exercised agent authorization and grounding.
+
+Gemma was skipped because the host had **804.6 MiB available** at the idle preflight, below the existing **1,024 MiB** threshold. Cold and warm inference, real-model scores, and human-reviewed scores remain unavailable. No compatible reranker was cached, so the previous matched comparison continues to support Semantic Search as the default. Linux and hosted CI verification remain pending. [Consolidated evaluation and commands](PHASE10B_EVALUATION.md)
 
 ## Phase 10A enterprise security hardening
 

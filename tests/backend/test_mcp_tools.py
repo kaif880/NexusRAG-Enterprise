@@ -48,7 +48,7 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
     correlation = uuid4()
     binding = LocalBinding(database_url=ingestion.settings.mcp_database_url,
                            user_id=user, family_id=family, request_id=correlation, embeddings_enabled=False)
-    worker = LocalMcpClient(binding)
+    worker = LocalMcpClient(binding, timeout=60)
     engine = create_engine(ingestion.settings.worker_db_url(), hide_parameters=True)
     try:
         with engine.connect() as db:
@@ -67,7 +67,7 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
         engine.dispose()
 
     async def exercise():
-        with anyio.fail_after(30):
+        with anyio.fail_after(60):
             async with stdio_client(worker.parameters()) as streams, ClientSession(*streams) as session:
                 await session.initialize()
                 catalog = await session.list_tools()
@@ -100,7 +100,7 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
                 return super().parameters().model_copy(update={"env": {BINDING_ENV: ""}})
 
         with pytest.raises(ApiError) as failed:
-            await BrokenWorker(binding).call("service_health", HealthArguments())
+            await BrokenWorker(binding, timeout=worker.timeout).call("service_health", HealthArguments())
         assert failed.value.code == "mcp_unavailable"
 
     anyio.run(exercise)

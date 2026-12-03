@@ -24,6 +24,7 @@ NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science c
 | 8B · AI security and governance | Bounded MCP stdio, restricted worker grants, request and resource budgets, and categorized audit events | Malformed peers, excessive privileges, policy denials, and approval regressions are exercised |
 | 9 · Lightweight LLMOps and observability | Bounded process-local operation metrics, model usage, and request-correlated monitoring | Authenticated requests and real MCP tools produce sanitized traces under administrator-only access |
 | 10A · Enterprise security hardening | PostgreSQL worker row policies, reduced grants, Python I/O restrictions, and OS isolation assessment | Direct worker reads respect current identity and scope, and focused adversarial regressions exercise existing controls |
+| 10B · Final integration and AI evaluation | Complete local regression suites, synthetic RAG and agent scoring, and guarded optional model evaluation | Consolidated report records measured results, model gates, and skipped verification |
 
 Phases 6A through 6D cover the read-only workflow foundation. Phase 7A supplies the ticket lifecycle and Phase 7B adds read-only investigation. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
 

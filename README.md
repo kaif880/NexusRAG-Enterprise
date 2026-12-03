@@ -169,7 +169,7 @@ Choose **Investigate incident** in the ticket details to retrieve authorized his
 
 ## Local checks
 
-Phase 5D provides a matched retrieval comparison, a deterministic answer rubric, and a bounded Windows cold and warm Ollama pilot. [Reproduce the RAG evaluation](docs/RAG_EVALUATION_PHASE5D.md)
+The Phase 10B report records the integration suites, synthetic RAG and agent evaluations, and local inference limits. Phase 5D provides the matched retrieval comparison and guarded Windows Ollama runner. [Integration and evaluation report](docs/PHASE10B_EVALUATION.md) · [Retrieval comparison and runner](docs/RAG_EVALUATION_PHASE5D.md)
 
 Run from the repository root. Start both servers before running the smoke check.
 

@@ -130,7 +130,9 @@ def test_mocked_answer_rechecks_access_after_generation(document_app, real_model
     client, ingestion, _, _, _, reader, *_ = document_app
     source, version, _ = seed_answer(document_app, real_model, FakeAnswer())
     initial = client.post(ROUTE, headers=reader, json={"question": QUESTION}).json()
-    chunk_id = initial["citations"][0]["chunk_id"]
+    assert initial["status"] == "answered", initial
+    citation, = initial["citations"]
+    chunk_id = citation["chunk_id"]
     path = f"{BASE}/documents/{source}/versions/{version}/chunks/{chunk_id}"
 
     class RevokingProvider(FakeAnswer):

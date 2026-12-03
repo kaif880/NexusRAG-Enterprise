@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,12 +8,16 @@ from sqlalchemy import inspect, insert, select, text
 from sqlalchemy.exc import DBAPIError
 
 from nexusrag.models.identity import AuditEvent, Department, user_roles
+from nexusrag.models.incidents import Incident
+from nexusrag.schemas.identity import UserCreate
 from nexusrag.security.permissions import RoleCode
+from nexusrag.services.identity import create_user
 from test_document_ingestion import document_app  # noqa: F401
 from test_postgres_identity import migration, scratch_database  # noqa: F401
 
 ROUTE = "/api/v1/incidents"
 BASELINE = "20261203_0004"
+INCIDENT_REVISION = "20261203_0005"
 PAYLOAD = {"title": "Synthetic network interruption", "description": "Office access point dropped connections.",
            "severity": "medium", "priority": "p3"}
 
@@ -24,21 +29,29 @@ def test_incident_migration_preserves_existing_schema(scratch_database):
     department_id = uuid4()
     with scratch_database.sessions.begin() as db:
         db.add(Department(id=department_id, name="Existing test department"))
-    migration(scratch_database, command.upgrade, "head")
+    migration(scratch_database, command.upgrade, INCIDENT_REVISION)
     assert set(inspect(scratch_database.engine).get_table_names()) == original | {"incidents", "incident_events"}
     with scratch_database.engine.connect() as db:
         assert db.scalar(text("SELECT to_regclass('ix_incidents_search') IS NOT NULL"))
         assert db.scalar(text("SELECT '[1,0]'::vector <=> '[0,1]'::vector")) == 1
-    migration(scratch_database, command.check)
     migration(scratch_database, command.downgrade, BASELINE)
     assert set(inspect(scratch_database.engine).get_table_names()) == original
     with scratch_database.sessions() as db:
         assert db.get(Department, department_id).name == "Existing test department"
+    migration(scratch_database, command.upgrade, INCIDENT_REVISION)
+    with scratch_database.sessions.begin() as db:
+        actor = create_user(db, UserCreate(
+            email="incident-migration@example.com", display_name="Migration fixture", password=token_urlsafe(24),
+        ), RoleCode.IT_ENGINEER)
+        db.add(Incident(**PAYLOAD, kind="incident", department_id=department_id, created_by=actor.id))
+    with pytest.raises(DBAPIError, match="Cannot downgrade while incident records exist"):
+        migration(scratch_database, command.downgrade, BASELINE)
     migration(scratch_database, command.upgrade, "head")
+    migration(scratch_database, command.check)
 
 
 @pytest.mark.postgres
-def test_ticket_lifecycle_search_history_and_populated_downgrade_guard(document_app):
+def test_ticket_lifecycle_search_and_history(document_app):
     client, ingestion, admin, engineer, _, _, departments, members = document_app
     created = client.post(ROUTE, headers=engineer, json=PAYLOAD)
     assert created.status_code == 201, created.text
@@ -89,8 +102,6 @@ def test_ticket_lifecycle_search_history_and_populated_downgrade_guard(document_
     with ingestion.database.sessions() as db:
         events = db.scalars(select(AuditEvent).where(AuditEvent.target_id == UUID(ticket["id"]))).all()
         assert len(events) == 8 and all(event.outcome == "success" for event in events)
-    with pytest.raises(DBAPIError, match="Cannot downgrade while incident records exist"):
-        migration(ingestion.database, command.downgrade, BASELINE)
     assert client.get(url, headers=engineer).json()["status"] == "closed"
 
 
