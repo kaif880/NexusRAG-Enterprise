@@ -1,5 +1,9 @@
 # Architecture
 
+## Phase 6D agent security
+
+The API and MCP worker enforce the IT workspace and document-read permissions from current database state. The API verifies returned passages against the authorized published index before displaying them or passing them to the answer provider. The verification reuses the retrieval query's document and collection filters. Graph routing remains fixed to two steps with one worker invocation. [Security boundary and isolation limits](SECURITY.md#phase-6d-agent-hardening)
+
 ## Phase 6C workflow execution interface
 
 The existing AI Workflows route keeps its IT workspace navigation gate and sends the selected retrieval or grounded-answer action through the shared authenticated client. A browser request can be cancelled or retried. The result page shows the server's request ID, completed step count, total latency, and reported tool outcomes. Graph and MCP durations can overlap. A pending request shows a waiting state, and failed requests show the API error without inferred tool events.

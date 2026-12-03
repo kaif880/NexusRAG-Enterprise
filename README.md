@@ -159,7 +159,7 @@ The authenticated `POST /api/v1/answers` API accepts `question` and optional `co
 
 ## Read-only agent API
 
-Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `query`, optional `collection_id` and `document_id`, and `action` set to `retrieve` or `answer`. The default is `answer`. Retrieval uses the existing MiniLM index. Answers require the configured local Ollama provider and use the same validated citations as the Assistant. The response includes request ID, step count, and latency. Runtime dependencies are included in `backend/requirements.txt`. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6a-read-only-agent-orchestration)
+Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `query`, optional `collection_id` and `document_id`, and `action` set to `retrieve` or `answer`. The default is `answer`. The caller needs IT workspace and document-read permissions. Retrieval uses the existing MiniLM index. Answers require the configured local Ollama provider and use the same validated citations as the Assistant. The response includes request ID, step count, and latency. Runtime dependencies are included in `backend/requirements.txt`. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6d-agent-security)
 
 ## Local checks
 

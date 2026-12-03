@@ -61,16 +61,17 @@ async def run(
     if url.host not in {"127.0.0.1", "::1"} or url.query:
         raise ApiError(503, "mcp_database_unavailable", "The local tool requires a loopback database.")
     mcp_events: list[AgentEvent] = []
-    tools = AgentTools(
-        database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
-        request_id=correlation, model=state.embedding_model, provider=state.answer_provider,
-        embeddings_enabled=settings.embeddings_enabled,
-        mcp=LocalMcpClient(LocalBinding(
-            database_url=SecretStr(url.render_as_string(hide_password=False)),
-            user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
-        ), on_event=mcp_events.append),
+    binding = LocalBinding(
+        database_url=SecretStr(url.render_as_string(hide_password=False)),
+        user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
     )
-    return await while_connected(
-        request, lambda: run_agent(body, tools, settings.agent_timeout_seconds, mcp_events=mcp_events),
-        ApiError(499, "agent_cancelled", "The agent request was cancelled."),
-    )
+    async with LocalMcpClient(binding, on_event=mcp_events.append) as mcp:
+        tools = AgentTools(
+            database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
+            request_id=correlation, model=state.embedding_model, provider=state.answer_provider,
+            embeddings_enabled=settings.embeddings_enabled, mcp=mcp,
+        )
+        return await while_connected(
+            request, lambda: run_agent(body, tools, settings.agent_timeout_seconds, mcp_events=mcp_events),
+            ApiError(499, "agent_cancelled", "The agent request was cancelled."),
+        )

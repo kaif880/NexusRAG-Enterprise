@@ -40,11 +40,12 @@ def enqueue_current(db: Session, limit: int) -> int:
     return len(db.scalars(statement).all())
 
 
-def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None, *, approximate=False, per_version=False):
-    filters = [
-        *published_search_filters(actor, collection_id, document_id), EmbeddingJob.state == "ready", *profile(),
-    ]
-    candidates = select(
+def passage_filters(actor, collection_id, document_id):
+    return [*published_search_filters(actor, collection_id, document_id), EmbeddingJob.state == "ready", *profile()]
+
+
+def published_passages(actor, collection_id, document_id):
+    return select(
         EmbeddingPassage.id.label("passage_id"), Document.id.label("document_id"), Document.title,
         Document.collection_id, DocumentCollection.name.label("collection"), DocumentVersion.id.label("version_id"),
         DocumentVersion.number.label("version_number"), DocumentChunk.id.label("chunk_id"),
@@ -58,14 +59,20 @@ def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None
         DocumentVersion, DocumentVersion.id == EmbeddingPassage.version_id,
     ).join(Document, Document.current_version_id == DocumentVersion.id).join(
         DocumentCollection, DocumentCollection.id == Document.collection_id,
-    ).join(IngestionJob, IngestionJob.version_id == DocumentVersion.id).where(*filters)
+    ).join(IngestionJob, IngestionJob.version_id == DocumentVersion.id).where(
+        *passage_filters(actor, collection_id, document_id),
+    )
+
+
+def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None, *, approximate=False, per_version=False):
+    candidates = published_passages(actor, collection_id, document_id)
 
     if approximate:
         eligible = select(func.array_agg(EmbeddingJob.id)).select_from(EmbeddingJob).join(
             Document, Document.current_version_id == EmbeddingJob.version_id,
         ).join(DocumentCollection, DocumentCollection.id == Document.collection_id).join(
             IngestionJob, IngestionJob.version_id == EmbeddingJob.version_id,
-        ).where(*filters).scalar_subquery()
+        ).where(*passage_filters(actor, collection_id, document_id)).scalar_subquery()
         distance = EmbeddingPassage.embedding.cosine_distance(vector)
         nearest = select(EmbeddingPassage.id, distance.label("distance")).where(
             EmbeddingPassage.job_id == any_(cast(eligible, ARRAY(Uuid))),
@@ -89,3 +96,8 @@ def search_passages(db, actor, vector, top_k, collection_id=None, document_id=No
         db.execute(text("SET LOCAL hnsw.iterative_scan = 'strict_order'"))
     statement = ranking_statement(actor, vector, top_k, collection_id, document_id, approximate=approximate)
     return db.execute(statement).mappings().all()
+
+
+def verify_passages(db, actor, passage_ids, collection_id, document_id):
+    statement = published_passages(actor, collection_id, document_id).where(EmbeddingPassage.id.in_(passage_ids))
+    return {row["passage_id"]: row for row in db.execute(statement).mappings()}

@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 6D agent trust boundary
+
+Require both IT workspace and document-read permissions before launching a workflow and whenever the worker accesses data. Bind identity from the verified bearer session. Reauthorize the parent before it uses retrieval results, and compare each passage and its metadata against the scoped current index using the requested document and collection filters. Reject the entire result if any entry fails verification. The answer path retains its published-source and citation rechecks after inference.
+
+Validate the discovered MCP catalog, structured response and result limits, and keep SDK diagnostics that may include raw frames out of application logs. Keep the MCP exchange in a separately cancellable task so LangGraph's native cancellation cannot interrupt SDK teardown. The HTTP request waits for cleanup even if the graph stops waiting for its node. The process runs under the API's OS identity with its database connection settings. OS-level separation and deployment-specific resource caps remain open. [Agent security boundary](SECURITY.md#phase-6d-agent-hardening)
+
 ## Phase 6A bounded local graph
 
 Use LangGraph's state graph with an explicit route and one read-only tool invocation. Pin the graph package and its runtime closure. Reuse the existing provider and verification logic, with tracing and persistence disabled. Give cancelled workers their own database sessions and a database statement deadline so request cancellation does not share or strand a request-owned session.

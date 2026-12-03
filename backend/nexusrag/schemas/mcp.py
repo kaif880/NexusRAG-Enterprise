@@ -1,20 +1,31 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, SecretStr
+from pydantic import Field, FiniteFloat, SecretStr, StrictBool
 
-from nexusrag.schemas.embeddings import SemanticQuery, SemanticResults
+from nexusrag.schemas.embeddings import SemanticHit, SemanticQuery, SemanticResults
 from nexusrag.schemas.identity import Input
 
 
 class SearchArguments(SemanticQuery):
     query: str = Field(min_length=1, max_length=500)
     top_k: int = Field(default=5, ge=1, le=5, strict=True)
-    distinct_versions: bool = False
+    distinct_versions: StrictBool = False
 
 
 class LookupArguments(Input):
     document_id: UUID
+
+
+class SearchHit(SemanticHit, Input):
+    similarity: FiniteFloat = Field(ge=-1, le=1)
+    start_offset: int = Field(ge=0)
+    end_offset: int = Field(gt=0)
+
+
+class SearchResults(SemanticResults, Input):
+    results: list[SearchHit] = Field(max_length=5)
+    latency_ms: FiniteFloat = Field(ge=0)
 
 
 class HealthArguments(Input):
@@ -41,7 +52,7 @@ class LocalBinding(Input):
 
 
 TOOL_SCHEMAS = {
-    "knowledge_search": (SearchArguments, SemanticResults),
+    "knowledge_search": (SearchArguments, SearchResults),
     "document_lookup": (LookupArguments, DocumentLookup),
     "service_health": (HealthArguments, ToolHealth),
 }

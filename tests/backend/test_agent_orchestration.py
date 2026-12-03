@@ -1,13 +1,16 @@
+import json
+import logging
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import anyio
 import pytest
 from langsmith.run_helpers import get_tracing_context
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
+from nexusrag.mcp_client import LocalMcpClient
 from nexusrag.models.identity import AuditEvent, user_roles
 from nexusrag.schemas.agents import AgentRequest, GroundedResult, RetrievalResult
 from nexusrag.schemas.answers import AnswerResponse, AnswerTiming
@@ -107,14 +110,18 @@ def test_unexpected_tool_error_fails_closed(monkeypatch):
 
 @pytest.mark.postgres
 @pytest.mark.model
-def test_agent_api_enforces_current_permissions_and_read_only_routes(document_app, real_model):
-    client, ingestion, _, _, finance, reader, _, members = document_app
+def test_agent_api_enforces_current_permissions_and_read_only_routes(document_app, real_model, monkeypatch, caplog):
+    client, ingestion, admin, engineer, _, reader, _, members = document_app
     provider = FakeAnswer()
-    source, version, (hidden, _) = seed_answer(document_app, real_model, provider, adversarial=True)
+    monkeypatch.setattr(logging.getLogger("nexusrag"), "propagate", True)
+    source, version, (hidden, attack) = seed_answer(document_app, real_model, provider, adversarial=True)
     assert client.post(ROUTE, json={"query": QUESTION}).status_code == 401
-    for request in ({"action": "run_command", "query": QUESTION}, {"query": QUESTION, "tool": "upload"}):
-        assert client.post(ROUTE, headers=reader, json=request).status_code == 422
-    retrieved = client.post(ROUTE, headers=reader, json={"action": "retrieve", "query": QUESTION, "document_id": source})
+    assert client.post(ROUTE, headers=reader, json={"query": QUESTION}).status_code == 403
+    assert client.get(f"{BASE}/documents/{source}", headers=reader).status_code == 200
+    for spoof in ({"action": "run_command"}, {"tool": "upload"}, {"user_id": str(members["engineer-docs@example.com"])},
+                  {"role": "admin"}, {"permissions": ["documents:read"]}):
+        assert client.post(ROUTE, headers=engineer, json={"query": QUESTION} | spoof).status_code == 422
+    retrieved = client.post(ROUTE, headers=engineer, json={"action": "retrieve", "query": QUESTION, "document_id": source})
     assert retrieved.status_code == 200
     assert retrieved.json()["result"]["data"]["results"][0]["version_id"] == version
     assert retrieved.json()["request_id"] == retrieved.headers["X-Request-ID"]
@@ -122,22 +129,52 @@ def test_agent_api_enforces_current_permissions_and_read_only_routes(document_ap
         ("mcp", "knowledge_search", "succeeded"), ("graph", "retrieve", "succeeded"),
     ]
     hidden_id = hidden.rsplit("/", 1)[-1]
-    excluded = client.post(ROUTE, headers=reader, json={"action": "retrieve", "query": QUESTION, "document_id": hidden_id})
+    excluded = client.post(ROUTE, headers=engineer, json={"action": "retrieve", "query": QUESTION, "document_id": hidden_id})
     assert excluded.json()["result"]["data"]["results"] == []
-    allowed = client.post(ROUTE, headers=finance, json={"action": "retrieve", "query": QUESTION, "document_id": hidden_id})
+    allowed = client.post(ROUTE, headers=admin, json={"action": "retrieve", "query": QUESTION, "document_id": hidden_id})
     assert allowed.json()["result"]["data"]["results"]
     assert provider.prompts == []
-    answered = client.post(ROUTE, headers=reader, json={"query": QUESTION, "document_id": source})
+    injection = client.post(ROUTE, headers=engineer, json={"query": QUESTION, "document_id": attack.rsplit("/", 1)[-1]})
+    assert injection.json()["result"]["data"]["status"] == "insufficient_evidence" and provider.prompts == []
+    answered = client.post(ROUTE, headers=engineer, json={"query": QUESTION, "document_id": source})
     assert answered.status_code == 200
     assert answered.json()["result"]["data"]["citations"][0]["version_id"] == version
     assert len(provider.prompts) == 1
+
+    valid = SemanticResults.model_validate(retrieved.json()["result"]["data"])
+    private = SemanticResults.model_validate(allowed.json()["result"]["data"])
+    forged = valid.model_copy(update={"results": [valid.results[0].model_copy(update={"source": {"marker": "fabricated"}})]})
+    duplicate = valid.model_copy(update={"results": valid.results * 2})
+    for backend_reply, body in ((private, {"action": "retrieve"}), (private, {"action": "answer"}),
+                                (forged, {"action": "retrieve"}), (duplicate, {"action": "retrieve"}),
+                                (valid, {"action": "retrieve", "document_id": hidden_id})):
+        async def stub(self, name, arguments):
+            return backend_reply
+
+        monkeypatch.setattr(LocalMcpClient, "call", stub)
+        rejected = client.post(ROUTE, headers=engineer, json={"query": QUESTION} | body)
+        assert rejected.status_code == 503 and "mcp_result_unverified" in rejected.text
+        assert "fabricated" not in rejected.text and "Privileged access code" not in rejected.text
+    assert len(provider.prompts) == 1
     with ingestion.database.engine.begin() as db:
-        db.execute(delete(user_roles).where(user_roles.c.user_id == members["engineer-reader@example.com"]))
-    denied = client.post(ROUTE, headers=reader, json={"query": QUESTION, "document_id": source})
+        db.execute(text("UPDATE documents SET visibility='private' WHERE id=:id"), {"id": source})
+    revoked = client.post(ROUTE, headers=engineer, json={"query": QUESTION, "action": "retrieve", "document_id": source})
+    assert revoked.status_code == 503
+    with ingestion.database.engine.begin() as db:
+        db.execute(delete(user_roles).where(user_roles.c.user_id == members["engineer-docs@example.com"]))
+    denied = client.post(ROUTE, headers=engineer, json={"query": QUESTION, "document_id": source})
     assert denied.status_code == 403 and len(provider.prompts) == 1
     with ingestion.database.sessions() as db:
         assert db.scalar(select(AuditEvent).where(
             AuditEvent.action == "permission_denied", AuditEvent.outcome == "denied",
             AuditEvent.request_id == UUID(denied.headers["X-Request-ID"]),
-            AuditEvent.actor_id == members["engineer-reader@example.com"],
+            AuditEvent.actor_id == members["engineer-docs@example.com"],
         )) is not None
+    logs = caplog.text
+    assert "mcp_result_rejected" in logs
+    assert all(marker not in logs for marker in (QUESTION, "Privileged access code", "fabricated", engineer["Authorization"]))
+    print(json.dumps({"agent_security": {
+        name: {"total_ms": response.json()["latency_ms"], "mcp_ms": response.json()["events"][0]["duration_ms"]}
+        for name, response in (("public", retrieved), ("excluded", excluded), ("admin", allowed),
+                               ("indirect_injection", injection), ("deterministic_answer", answered))
+    }}))

@@ -20,12 +20,12 @@ from test_postgres_identity import migration, scratch_database  # noqa: F401
 
 @pytest.mark.postgres
 def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document_app):
-    client, ingestion, admin, _, finance, reader, departments, _ = document_app
+    client, ingestion, admin, engineer, _, reader, departments, _ = document_app
     library = collection(client, admin)
     public, _ = add(client, ingestion, admin, library, "public.txt", b"Public recovery instructions.")
     private, _ = add(client, ingestion, admin, library, "finance.txt", b"Finance-only recovery instructions.",
                      "department", departments[1])
-    user, family = read_access_token(ingestion.settings, reader["Authorization"].split()[1])
+    user, family = read_access_token(ingestion.settings, engineer["Authorization"].split()[1])
     correlation = uuid4()
     binding = LocalBinding(database_url=SecretStr(ingestion.database.engine.url.render_as_string(hide_password=False)),
                            user_id=user, family_id=family, request_id=correlation, embeddings_enabled=False)
@@ -46,6 +46,13 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
                     assert invalid.is_error and invalid.structured_content == {"status": 422}
                 denied = await session.call_tool("document_lookup", {"document_id": private.rsplit("/", 1)[-1]})
                 assert denied.is_error and denied.structured_content == {"status": 404}
+                forbidden = await session.call_tool("launch_command", {})
+                assert forbidden.is_error and forbidden.structured_content == {"status": 422}
+        user_id, family_id = read_access_token(ingestion.settings, reader["Authorization"].split()[1])
+        employee = replace(worker, binding=binding.model_copy(update={"user_id": user_id, "family_id": family_id}))
+        with pytest.raises(ApiError) as denied:
+            await employee.call("service_health", HealthArguments())
+        assert denied.value.status == 403
         with pytest.raises(ApiError) as timeout:
             await replace(worker, timeout=0.001).call("service_health", HealthArguments())
         assert timeout.value.code == "mcp_timeout"

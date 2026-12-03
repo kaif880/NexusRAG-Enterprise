@@ -78,6 +78,18 @@ Change the backend state while the frontend is open. Stop the API, click **Check
 
 Try demonstrating this with a short Markdown checklist and a CSV sample containing quoted fields. Upload both files, inspect the headings and row references in the resulting chunks, then submit a damaged replacement and show that the published version stays available.
 
+## Phase 6D exercise
+
+Follow a workflow from the signed session through LangGraph, the private MCP worker, and back to the API. Compare an engineer allowed to run the workflow with an employee allowed to read the same document. Observe how a syntactically valid tool response can still reference content outside the caller's scope. A fresh database authorization check protects the API response at that point.
+
+From the repository root, use the workspace environment to run the synthetic evaluation. Configure `NEXUSRAG_TEST_SERVER_URL` securely for a PostgreSQL server that can create disposable pgvector databases. Set `NEXUSRAG_RUN_MODEL_TESTS=1` to include the cached MiniLM end-to-end checks.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -qs tests/backend/test_agent_security.py tests/backend/test_agent_orchestration.py tests/backend/test_mcp_tools.py
+```
+
+The evaluation runs the real stdio protocol with both the application worker and a synthetic peer. It records worker and graph latency and checks SQL-backed authorization, cancellation, process exit, and slot reuse. The answer fixture is deterministic and uses the same grounded-answer verification as the application. [Recorded evaluation results](PROJECT_STATUS.md#phase-6d-agent-security-and-evaluation)
+
 ## Concepts for later phases
 
 - **Retrieval-augmented generation.** Find relevant passages first, send them to a language model with the question, and cite the passages used. Retrieval quality and citation correctness can be measured separately.

@@ -1,8 +1,20 @@
 # Project status
 
-**Phase 6C browser workflow verified on Windows · 3 December 2026**
+**Phase 6D agent security evaluation on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 6D agent security and evaluation
+
+Started from the clean Phase 6C checkpoint `723acae`. The workflow API now enforces the UI's IT workspace permission in addition to document-read permission. It verifies each MCP search hit against the currently authorized index and fails closed when a passage, version, excerpt, or source locator disagrees. Catalog and response validation reject mismatched schemas, unexpected content, and oversized structured replies. Logs retain request IDs and sanitized outcomes.
+
+On five synthetic requests using real stdio, disposable PostgreSQL, and cached MiniLM, all five searches completed. The final run recorded **7.70–19.17 s** end to end and **7.49–19.03 s** in MCP, including worker startup and teardown. The engineer received no match for the Finance-only document and the administrator retrieved it. The API rejected five forged or out-of-scope result sets and a result whose document access was revoked. The deterministic answer provider produced a validated quote on authorized evidence and was skipped for the indirect-injection sample.
+
+The final agent and MCP suite passed **14 tests**. The regression reproduced a Windows worker that outlived LangGraph cancellation and verified the fix with process exit and slot reuse. The cancelled call took **3.86 s** from start to teardown. An **8 s** deadline returned after **8.53 s** including teardown. All four malformed-peer cases failed closed, and the process inventory showed **zero remaining MCP workers**. Eight focused grounded-answer regression tests passed earlier in the phase.
+
+All **29 frontend route tests** passed, along with ESLint, TypeScript and the production build. The local API and frontend smoke check passed.
+
+Real LLM behavior, Linux and hosted CI verification, and OS-level isolation remain open. Limits apply per API process and the SDK parses the stdio frame before the application enforces its response-size limit. [Reproduction steps](LEARNING_GUIDE.md#phase-6d-exercise) · [Security boundary](SECURITY.md#phase-6d-agent-hardening)
 
 ## Phase 6C agent execution interface
 
