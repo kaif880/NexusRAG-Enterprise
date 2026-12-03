@@ -1,8 +1,14 @@
 # Project status
 
-**Phase 5D retrieval and deterministic evaluation verified · 3 December 2026**
+**Phase 6A read-only agent orchestration verified on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 6A read-only agent orchestration
+
+Phase 6A builds on published Phase 5 checkpoint `fd15e7c`. LangGraph `1.2.25` and its required dependencies resolved with the existing application pins on Windows Python 3.13. `POST /api/v1/agents/run` invokes one explicitly selected, permission-checked tool for exact retrieval or grounded answers. The graph enforces two steps, a deadline, and disconnect cancellation, and logs only request metadata. Answer runs reuse the existing local provider and citation checks.
+
+**21 focused tests passed** for deterministic routing, tracing suppression, termination, cancellation, fail-closed errors, authorization, and RAG regression. PostgreSQL integrations used disposable databases and the cached real MiniLM encoder. The agent answer test used a deterministic provider. Isolated HTTP health, readiness, smoke, OpenAPI, and anonymous denial passed. No real Ollama agent run was performed. Linux and hosted CI verification and the Phase 5D benchmarks remain outstanding. [API behavior and limits](ARCHITECTURE.md#phase-6a-read-only-agent-orchestration)
 
 ## Phase 5D retrieval and RAG evaluation
 

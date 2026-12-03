@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from anyio import create_task_group, fail_after, sleep
+from anyio import fail_after
 from fastapi import APIRouter, Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from nexusrag.api.dependencies import AuthSettings, Db, bearer, get_current_user, require_permission
+from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
 from nexusrag.models.identity import User
 from nexusrag.repositories.embedding_queries import database_ready
@@ -54,23 +55,7 @@ async def answer(
             raise ApiError(403, "permission_denied", "You do not have permission to read documents.")
         return user
 
-    result = None
-    failure = None
-    async with create_task_group() as tasks:
-        async def cancel_on_disconnect():
-            while not await request.is_disconnected():
-                await sleep(0.15)
-            tasks.cancel_scope.cancel()
-
-        tasks.start_soon(cancel_on_disconnect)
-        try:
-            result = await generate_answer(db, actor, body, request.app.state.embedding_model, provider, reauthorize)
-        except ApiError as error:
-            failure = error
-        finally:
-            tasks.cancel_scope.cancel()
-    if failure:
-        raise failure
-    if result is None:
-        raise ApiError(499, "answer_cancelled", "Answer generation was cancelled.")
-    return result
+    return await while_connected(
+        request, lambda: generate_answer(db, actor, body, request.app.state.embedding_model, provider, reauthorize),
+        ApiError(499, "answer_cancelled", "Answer generation was cancelled."),
+    )

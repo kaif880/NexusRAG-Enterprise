@@ -15,14 +15,14 @@ from nexusrag.models.documents import Document, DocumentCollection
 from nexusrag.models.embeddings import EmbeddingJob
 from nexusrag.models.identity import User
 from nexusrag.repositories import document_queries as documents
-from nexusrag.repositories.embedding_queries import database_ready, enqueue_current, profile, search_passages
+from nexusrag.repositories.embedding_queries import database_ready, enqueue_current, profile
 from nexusrag.schemas.embeddings import (
-    BackfillReceipt, EmbeddingReadiness, IndexingStats, IndexingStatus, RankedResults, SemanticHit, SemanticQuery,
+    BackfillReceipt, EmbeddingReadiness, IndexingStats, IndexingStatus, RankedResults, SemanticQuery,
     SemanticResults,
 )
 from nexusrag.security.permissions import Permission
 from nexusrag.services.audit import record_event
-from nexusrag.services.retrieval import current_search_actor, encode_query, normalized_query, ranked_search
+from nexusrag.services.retrieval import ranked_search, semantic_search
 
 router = APIRouter(tags=["Semantic retrieval"])
 Read = Annotated[User, Depends(require_permission(Permission.DOCUMENT_READ))]
@@ -79,16 +79,7 @@ async def search_body(request: Request, _actor: Read) -> SemanticQuery:
 def search(body: Annotated[SemanticQuery, Depends(search_body)], request: Request, settings: AuthSettings, db: Db, actor: Read) -> SemanticResults:
     require_index(db, settings)
     validate_result_limit(body, settings)
-    start = perf_counter()
-    vector = encode_query(request.app.state.embedding_model, normalized_query(body.query))
-    actor = current_search_actor(db, actor.id)
-    rows = search_passages(db, actor, vector, body.top_k, body.collection_id, body.document_id)
-    results = []
-    for row in rows:
-        values = dict(row)
-        similarity = 1.0 - values.pop("distance")
-        results.append(SemanticHit(**values, similarity=max(-1.0, min(1.0, similarity))))
-    return SemanticResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
+    return semantic_search(db, actor.id, body, request.app.state.embedding_model)
 
 
 @router.post("/hybrid/search", openapi_extra=SEARCH_BODY)

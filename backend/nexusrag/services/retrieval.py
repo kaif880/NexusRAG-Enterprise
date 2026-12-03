@@ -1,7 +1,10 @@
+from time import perf_counter
+
 from nexusrag.embeddings.model import EmbeddingFailure, normalize_query
 from nexusrag.errors import ApiError
+from nexusrag.repositories.embedding_queries import search_passages
 from nexusrag.repositories.hybrid_queries import search_hybrid, search_keyword
-from nexusrag.schemas.embeddings import RankedHit, SemanticQuery
+from nexusrag.schemas.embeddings import RankedHit, SemanticHit, SemanticQuery, SemanticResults
 from nexusrag.services.authentication import unauthorized
 from nexusrag.services.identity import load_user
 
@@ -30,6 +33,19 @@ def current_search_actor(db, user_id):
     if actor is None or not actor.is_active:
         raise unauthorized()
     return actor
+
+
+def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None) -> SemanticResults:
+    start = perf_counter()
+    vector = encode_query(model, normalized_query(body.query))
+    actor = reauthorize() if reauthorize else current_search_actor(db, user_id)
+    rows = search_passages(db, actor, vector, body.top_k, body.collection_id, body.document_id)
+    results = []
+    for row in rows:
+        values = dict(row)
+        similarity = 1.0 - values.pop("distance")
+        results.append(SemanticHit(**values, similarity=max(-1.0, min(1.0, similarity))))
+    return SemanticResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
 
 
 def ranked_search(db, user_id, body: SemanticQuery, model=None) -> list[RankedHit]:

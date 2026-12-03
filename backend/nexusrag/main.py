@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
 from nexusrag.api.administration import router as administration_router
+from nexusrag.api.agents import router as agents_router
 from nexusrag.api.answers import router as answers_router
 from nexusrag.api.auth import router as auth_router
 from nexusrag.api.documents import router as documents_router
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(documents_router, prefix="/api/v1")
     app.include_router(embeddings_router, prefix="/api/v1")
     app.include_router(answers_router, prefix="/api/v1")
+    app.include_router(agents_router, prefix="/api/v1")
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(IntegrityError, handle_integrity_error)
     for database_error in (OperationalError, InterfaceError, TimeoutError):

@@ -13,7 +13,10 @@ NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science c
 | 5B · Grounded answers | Authenticated local answer API, validated citations, evidence abstention, prompt injection safeguards, and bounded inference | A locally generated answer cites approved published chunks and fails closed on invalid or inaccessible evidence |
 | 5C · AI Assistant and citations | Authenticated question submission, in-memory conversations, cancellation, latency breakdown, and exact citation links | A real browser question using the local model opens the cited authorized version and highlights the quoted span |
 | 5D · RAG evaluation and performance | Matched retrieval comparison, rubric-based RAG regression, and bounded local cold and warm inference | Saved quality, authorization, latency, and memory measurements with the retrieval decision |
-| 5E · IT operations | Orchestration, allowlisted MCP tools, incident investigation, ticket workflows, and human approval | An investigation proposes an action, with mutation gated by authorized approval and an audit record |
-| 6 · Evaluation and administration | Prompt injection defenses and evaluations, observability, costs, and administration dashboard | Evaluation records include citation quality, authorization failures, prompt injection handling, latency, and cost |
+| 6A · Read-only agent orchestration | LangGraph routing and termination, authorized retrieval and grounded answers, execution deadlines and cancellation | Focused workflow and authorization tests and an authenticated API with request-correlated events |
+| 6B · IT operations | Allowlisted MCP tools, incident investigation, ticket workflows, and human approval | An investigation proposes an action, with mutation gated by authorized approval and an audit record |
+| 7 · Evaluation and administration | Expanded evaluations, observability, costs, and administration dashboard | Evaluation records include citation quality, authorization failures, prompt injection handling, latency, and cost |
+
+The former Phase 5E scope is split across 6A and 6B. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
 
 Security runs through each phase. Authorization starts with the data model and applies to retrieval, citations, ticket actions, and administration. Prompt isolation and least-privilege tools become acceptance criteria when those features are introduced.

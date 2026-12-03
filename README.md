@@ -2,7 +2,7 @@
 
 Secure retrieval and grounded answers for enterprise knowledge
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion and version history, semantic, keyword, and hybrid search, and an AI Assistant that uses an opt-in local model to return grounded answers with exact source citations. Incidents and agent workflows remain previews. [Roadmap](docs/ROADMAP.md)
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact source citations. The read-only agent API routes authorized retrieval and grounded answers through LangGraph. The incident and ticket interface remains a preview. [Roadmap](docs/ROADMAP.md)
 
 Phase 5 verification includes a genuine local Gemma browser answer in Phase 5C and a matched 32-query retrieval comparison in Phase 5D. Semantic search remains the default. The deterministic answer evaluation passed seven synthetic cases. The Phase 5D cold and warm Gemma benchmark stopped at the memory guard or preflight, so that batch has no completed real-model timings or quality scores. Human review, reranker measurement, and Linux and hosted CI verification remain pending. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/RAG_EVALUATION_PHASE5D.md)
 
@@ -156,6 +156,10 @@ In the ignored `backend/.env`, enable embeddings and set `NEXUSRAG_ANSWER_PROVID
 Open **AI Assistant** to submit a question and review its sources. Citations open the Knowledge Base in a new tab and highlight the quoted text after a fresh access check. Conversation history is held in memory on the page. Each question is answered independently.
 
 The authenticated `POST /api/v1/answers` API accepts `question` and optional `collection_id` or `document_id` filters. It returns verified quotations or an insufficient-evidence response, with retrieval, model, and total pipeline timings. The default `NEXUSRAG_ANSWER_KEEP_ALIVE_SECONDS=0` unloads the model after a response. It can be set to up to 60 seconds for a warm model where memory permits. The integration test uses synthetic documents and runs only with `NEXUSRAG_RUN_LLM_TESTS=1` and a local Gemma server on port `11435`.
+
+## Read-only agent API
+
+Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `query`, optional `collection_id` and `document_id`, and `action` set to `retrieve` or `answer`. The default is `answer`. Retrieval uses the existing MiniLM index. Answers require the configured local Ollama provider and use the same validated citations as the Assistant. The response includes request ID, step count, and latency. Runtime dependencies are included in `backend/requirements.txt`. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6a-read-only-agent-orchestration)
 
 ## Local checks
 

@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 6A bounded local graph
+
+Use LangGraph's state graph with an explicit route and one read-only tool invocation. Pin the graph package and its runtime closure. Reuse the existing provider and verification logic, with tracing and persistence disabled. Give cancelled workers their own database sessions and a database statement deadline so request cancellation does not share or strand a request-owned session.
+
 ## Phase 5D evaluation and retrieval default
 
 Retain exact MiniLM retrieval as the default based on the matched version-level comparison. Keep keyword search available without the model and hybrid search selectable. Defer cross-encoder reranking until an approved local model trial measures a quality improvement and its latency and memory costs.

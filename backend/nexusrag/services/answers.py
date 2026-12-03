@@ -1,9 +1,10 @@
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from time import perf_counter
 
 from pydantic import ValidationError
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -30,14 +31,15 @@ INJECTION_MARKERS = re.compile(
 )
 CONTEXT_LIMIT = 1800
 SOURCE_LIMIT = 600
+Sources = dict[int, tuple[RowMapping, str]]
 
 
-def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model):
+def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model, *, reauthorize=None) -> tuple[str, Sources]:
     question = normalized_query(body.question)
     if INJECTION_MARKERS.search(question):
         return question, {}
     vector = encode_query(model, question)
-    actor = current_search_actor(db, actor.id)
+    actor = reauthorize() if reauthorize else current_search_actor(db, actor.id)
     rows = db.execute(ranking_statement(
         actor, vector, 4, body.collection_id, body.document_id, per_version=True,
     )).mappings()
@@ -59,8 +61,22 @@ def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model):
 async def generate_answer(
     db: Session, actor: User, body: AnswerQuery, model, provider: AnswerProvider, reauthorize: Callable[[], User],
 ) -> AnswerResponse:
+    async def retrieve():
+        return await run_in_threadpool(retrieve_sources, db, actor, body, model)
+
+    async def validate(sources, completion):
+        return await run_in_threadpool(validate_citations, db, sources, completion, reauthorize)
+
+    return await answer_from_sources(provider, retrieve, validate)
+
+
+async def answer_from_sources(
+    provider: AnswerProvider,
+    retrieve: Callable[[], Awaitable[tuple[str, Sources]]],
+    validate: Callable[[Sources, ProviderCompletion], Awaitable[list[AnswerCitation]]],
+) -> AnswerResponse:
     start = perf_counter()
-    question, sources = await run_in_threadpool(retrieve_sources, db, actor, body, model)
+    question, sources = await retrieve()
     retrieval_end = perf_counter()
     completion = None
     model_ms = None
@@ -73,7 +89,7 @@ async def generate_answer(
         model_start = perf_counter()
         completion = await provider.generate(SYSTEM_PROMPT, prompt, ModelAnswer.model_json_schema())
         model_ms = round((perf_counter() - model_start) * 1000, 2)
-        citations = await run_in_threadpool(validate_citations, db, sources, completion, reauthorize)
+        citations = await validate(sources, completion)
     timing = AnswerTiming(
         retrieval_ms=round((retrieval_end - start) * 1000, 2), model_ms=model_ms,
         total_ms=round((perf_counter() - start) * 1000, 2),

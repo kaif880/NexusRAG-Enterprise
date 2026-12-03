@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 6A read-only agent orchestration
+
+The authenticated `POST /api/v1/agents/run` endpoint executes an in-memory LangGraph state machine. A typed request explicitly chooses `retrieve` or `answer`. The graph runs the route step and one tool step, then ends. Both application steps and graph recursion are bounded. The model cannot select tools. Retrieval uses exact MiniLM search. Answer generation uses the existing Ollama provider at most once and can end without inference when there is no accessible evidence.
+
+The tool boundary validates inputs and rechecks the bearer session and document-read permission from the database. Document and collection scope are enforced by existing queries. An answer revalidates citations against current published sources before returning them. Tool data access uses read-only transactions. Authorization denials use a separate audit transaction.
+
+The graph has a configurable total deadline of 185 seconds by default. A client disconnect cancels the graph and the local provider request. At most four agent database workers are active, each with its own session and a five-second per-statement limit. Cancellation prevents the worker's result from being returned. SQL or local encoding already running may finish before the worker exits. Logs contain request ID, action, outcome, and duration. Graph state stays in memory, and LangSmith tracing is disabled for agent runs.
+
 ## Phase 5C assistant and exact citations
 
 The AI Assistant sends one authenticated answer request at a time. Conversation turns stay in memory. The UI displays a pending state until the complete answer arrives, and distinguishes cancellation, timeout, and insufficient evidence. The response includes retrieval, model, and total pipeline timing, plus model load and decode timings when provided by Ollama.
