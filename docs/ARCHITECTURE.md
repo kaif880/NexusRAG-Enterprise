@@ -1,5 +1,42 @@
 # Architecture
 
+## Phase 4 semantic retrieval
+
+```mermaid
+flowchart LR
+  Ingestion[Ingestion publishes version] --> Queue[(Embedding jobs)]
+  Backfill[Backfill current versions] --> Queue
+  Queue -->|Lock and lease| Worker[Embedding worker]
+  Chunks[(Published chunks)] --> Worker
+  Worker -->|Tokenizer offsets and CPU MiniLM| Vectors[(pgvector passages)]
+  Browser[Intelligent Search] --> API[Authenticated search]
+  API -->|Local query embedding| Rank[Scope-filtered cosine query]
+  Vectors --> Rank
+  Rank -->|Passage excerpts and source version| Browser
+```
+
+```mermaid
+erDiagram
+  DOCUMENTS ||--o{ DOCUMENT_VERSIONS : retains
+  DOCUMENT_VERSIONS ||--o{ DOCUMENT_CHUNKS : extracts
+  DOCUMENT_VERSIONS ||--o{ EMBEDDING_JOBS : indexes
+  EMBEDDING_JOBS ||--o{ EMBEDDING_PASSAGES : stages
+  DOCUMENT_CHUNKS ||--o{ EMBEDDING_PASSAGES : anchors
+```
+
+Revision `20261202_0003` creates `embedding_jobs` and `embedding_passages`. A job is unique per document version, model ID, model revision, and preprocessing version. Composite foreign keys bind each passage to the correct version of both the job and chunk. A passage stores a `vector(384)`, offsets into the unchanged chunk, token count, sequence, and creation time. Job states and attempt counts are separate from ingestion states.
+
+A local worker picks up newly published versions and backfills current versions in bounded batches. ONNX Runtime executes the publisher's pinned MiniLM export on the CPU. The embedding service applies the checkpoint's attention-masked mean pooling and L2 normalization. Existing chunks can yield several token-bounded passages. Each batch extends the job lease. Staged passages become eligible for search when the last batch commits and the job is marked ready. Interrupted jobs are reclaimed. Search checks the active model profile, current document version, archival flag, and both collection and document scopes. The exact query ranks eligible passages with pgvector `<=>` and returns cosine similarity as `1 - distance`.
+
+| Endpoint under `/api/v1` | Behavior |
+| --- | --- |
+| `POST /semantic/search` | Validate a natural-language query, filter by collection or document, and return up to the configured Top-K authorized passages |
+| `GET /semantic/readiness` | Show feature, schema, and pinned local model availability |
+| `GET /semantic/stats` | Count accessible current versions by indexing state |
+| `GET /documents/{id}/indexing` | Show indexing state, version, attempts, and eligible retry |
+| `POST /documents/{id}/indexing/retry` | Requeue a failed job for an authorized manager |
+| `POST /semantic/backfill` | Queue a bounded batch of missing current-version jobs for an administrator |
+
 ## Phase 3 document ingestion
 
 ```mermaid

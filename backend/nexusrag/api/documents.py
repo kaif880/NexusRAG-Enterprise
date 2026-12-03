@@ -163,6 +163,12 @@ async def replace(document_id: UUID, request: Request, db: Db, actor: Manage, se
     return await accept_upload(request, db, actor, settings, 1, document_id=document_id)
 
 
+@router.get("/documents/{document_id}/versions/{version_id}")
+def version_details(document_id: UUID, version_id: UUID, request: Request, db: Db, actor: Read) -> VersionView:
+    queries.scoped_document(db, actor, document_id, request_id(request))
+    return queries.version_view(*queries.scoped_version(db, document_id, version_id, actor, request_id(request)))
+
+
 @router.get("/documents/{document_id}/versions/{version_id}/status")
 def status(document_id: UUID, version_id: UUID, request: Request, db: Db, actor: Read) -> JobView:
     queries.scoped_document(db, actor, document_id, request_id(request))

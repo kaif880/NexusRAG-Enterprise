@@ -13,6 +13,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from nexusrag.api.administration import router as administration_router
 from nexusrag.api.auth import router as auth_router
 from nexusrag.api.documents import router as documents_router
+from nexusrag.api.embeddings import router as embeddings_router
 from nexusrag.api.errors import (
     error_response, handle_api_error, handle_database_unavailable, handle_http_error,
     handle_integrity_error, handle_validation_error,
@@ -21,6 +22,7 @@ from nexusrag.api.health import router as health_router
 from nexusrag.api.readiness import router as readiness_router
 from nexusrag.config.logging import configure_logging
 from nexusrag.config.settings import API_VERSION, Settings
+from nexusrag.embeddings.model import EmbeddingModel
 from nexusrag.errors import ApiError
 from nexusrag.repositories.database import Database
 from nexusrag.schemas.errors import ErrorResponse
@@ -56,11 +58,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.login_limiter = LoginLimiter()
+    app.state.embedding_model = EmbeddingModel(settings)
     app.include_router(health_router)
     app.include_router(readiness_router)
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(administration_router, prefix="/api/v1")
     app.include_router(documents_router, prefix="/api/v1")
+    app.include_router(embeddings_router, prefix="/api/v1")
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(IntegrityError, handle_integrity_error)
     for database_error in (OperationalError, InterfaceError, TimeoutError):

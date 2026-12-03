@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Files } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { EmptyState, PageHeading } from '../../components/ui'
 import { useAuth } from '../auth/auth'
 import { DataTable, Pagination, ResourceStatus } from '../identity/IdentityUi'
@@ -58,7 +59,16 @@ export function KnowledgePage() {
   const [uploadCollection, setUploadCollection] = useState('')
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  const [location, setLocation] = useSearchParams()
+  const selected = location.get('document')
+  const linkedVersion = location.get('version') ?? ''
+  function setSelected(documentId?: string) {
+    const next = new URLSearchParams(location)
+    if (documentId) next.set('document', documentId)
+    else next.delete('document')
+    next.delete('version')
+    setLocation(next, { replace: true })
+  }
   const [editing, setEditing] = useState<Collection | null>(null)
   const [notice, setNotice] = useState('')
   const path = '/documents?limit=20&offset=' + offset + (query ? '&' + query : '')
@@ -151,7 +161,7 @@ export function KnowledgePage() {
           retry={() => { limits.reload(); collections.reload() }} />}
       </section>}
     </div>
-    {selected && <DocumentDrawer key={selected} documentId={selected} settings={limits.data} options={options}
+    {selected && <DocumentDrawer key={selected + linkedVersion} documentId={selected} initialVersion={linkedVersion} settings={limits.data} options={options}
       close={() => setSelected(undefined)} changed={() => documents.reload()} />}
   </>
 }

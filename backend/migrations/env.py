@@ -1,7 +1,7 @@
 from alembic import context
 
 from nexusrag.config.settings import Settings
-from nexusrag.models import documents
+from nexusrag.models import documents, embeddings  # noqa: F401
 from nexusrag.models.identity import Base
 from nexusrag.repositories.database import Database
 

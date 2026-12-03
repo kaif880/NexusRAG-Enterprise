@@ -12,6 +12,7 @@ import { UsersPage } from '../features/identity/UsersPage'
 import { KnowledgePage } from '../features/knowledge/KnowledgePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { SettingsPage } from '../features/preferences/SettingsPage'
+import { SearchPage } from '../features/search/SearchPage'
 import { ModulePreview } from '../features/preview/ModulePreview'
 import { canOpenModule, modules } from './modules'
 import type { AppModule } from './modules'
@@ -21,6 +22,7 @@ const readyPages = {
   overview: OverviewPage,
   assistant: AssistantPage,
   knowledge: KnowledgePage,
+  search: SearchPage,
   settings: SettingsPage,
   security: AuditPage,
   users: UsersPage,

@@ -1,5 +1,19 @@
 # Learning guide
 
+## Semantic retrieval in Phase 4
+
+| Concept | How to explain it |
+| --- | --- |
+| Embedding and dimensions | An embedding is a list of numbers that summarizes patterns in the text. MiniLM produces 384 coordinates per passage and query. Each coordinate is part of the representation. |
+| Tokenization | The model splits text into tokens, often words or parts of words. A 900-character chunk can exceed the model's 256-token input. Token offsets let the worker create overlapping passages without losing the original source. |
+| Sentence Transformers and ONNX | The reference library pools token outputs into a passage vector. The application runs the publisher's ONNX encoder export and uses the same attention-masked mean pooling. L2 normalization makes the vector length one. |
+| Vector database | PostgreSQL stores vectors in pgvector columns and can rank rows by distance. It also joins each vector to the source document and its permissions. |
+| Cosine similarity | Cosine similarity measures the angle between vectors. Pgvector gives cosine distance, so the API returns `1 - distance`. A similarity score expresses alignment on a scale from −1 to 1. |
+| Nearest-neighbor search | Exact search computes distances for all eligible passages. HNSW traverses a graph to reach nearby candidates sooner on some workloads. The graph takes time and memory to build. Approximate search may miss eligible neighbors. |
+| Recall@K and MRR | Recall@K measures the fraction of judged relevant sources found within the first K results. Mean Reciprocal Rank averages the reciprocal of the first relevant rank across queries. |
+| Retrieval authorization | Database predicates restrict candidate versions by the current user's collection and document access before results leave PostgreSQL. A revoked grant takes effect while vectors remain stored. |
+| Retrieval and RAG | Semantic retrieval returns relevant source text. A full RAG system also passes that evidence to a generation model and checks that the resulting answer is grounded in the cited sources. |
+
 ## Follow one request
 
 Open the frontend and look at `/health` in your browser's Network panel. The browser fetches a JSON response from the Python process. Vite serves frontend files during development. Uvicorn accepts HTTP connections and runs the FastAPI application. FastAPI resolves the route and serializes the response using its Pydantic model.

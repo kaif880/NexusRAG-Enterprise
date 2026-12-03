@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     document_chunk_overlap: int = Field(default=150, ge=0, le=2000)
     document_parse_seconds: int = Field(default=25, ge=1, le=120)
     document_max_attempts: int = Field(default=3, ge=1, le=10)
+    embeddings_enabled: bool = False
+    embedding_cache_dir: Path = WORKSPACE / ".local" / "models"
+    embedding_batch_size: int = Field(default=16, ge=1, le=64)
+    embedding_threads: int = Field(default=2, ge=1, le=8)
+    embedding_max_attempts: int = Field(default=3, ge=1, le=10)
+    semantic_max_top_k: int = Field(default=20, ge=5, le=50)
 
     @field_validator("cors_origins")
     @classmethod
@@ -58,6 +64,8 @@ class Settings(BaseSettings):
             raise ValueError("Document chunk overlap must be at most half the chunk size.")
         if not self.document_storage_dir.resolve().is_relative_to(WORKSPACE / ".local"):
             raise ValueError("Document storage must resolve inside the workspace .local directory.")
+        if not self.embedding_cache_dir.resolve().is_relative_to(WORKSPACE / ".local"):
+            raise ValueError("Embedding model cache must resolve inside the workspace .local directory.")
         if self.jwt_secret is not None and len(self.jwt_secret.get_secret_value().encode()) < 32:
             raise ValueError("NEXUSRAG_JWT_SECRET must contain at least 32 bytes.")
         if self.environment == "production" and not self.auth_enabled:

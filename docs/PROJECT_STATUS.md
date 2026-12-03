@@ -1,8 +1,32 @@
 # Project status
 
-**Phase 3 complete on portable PostgreSQL · 2 December 2026**
+**Phase 4 active on the local pgvector development database · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 4 implementation and verification
+
+The Phase 3 baseline is committed locally as `d45d7bf`. The baseline rerun passed 51 backend tests and 34 frontend tests. ESLint, TypeScript, and the production build passed. `ticket.pdf` retained the safe diagnostic `ocr_required`. The diagnostic was verified using job metadata alone.
+
+The original development database on `127.0.0.1:55432` remains on revision `20261202_0002`, with one active administrator. A consistent `pg_dump` archive is stored in an ACL-restricted directory under `.local`. A restore drill into a separate PostgreSQL 17.12 instance on port `55434` matched the revision, administrator count, and all 13 table counts and fingerprints. Read-only verification also found the original tables matched the archive snapshot.
+
+After Docker storage moved to `D:\DockerData`, the official `pgvector/pgvector:0.8.7-pg17-bookworm` image replaced the stopped RAM-backed scratch instance on `55433`. The new service uses a dedicated persistent volume and a 384 MiB cap within the engine's 1.917 GiB allocation. The bootstrap ran through local peer authentication with no credential or backup mounts. The custom archive restored successfully into PostgreSQL 17.12. All 13 table counts and fingerprints matched. The restricted application role verified pgvector 0.8.7 and its cosine operator over loopback. Existing Docker volumes were checked through read-only metadata.
+
+Phase 4 adds the pinned MiniLM CPU model, tokenizer-aware passages, the leased embedding worker, additive vector schema `20261202_0003`, authenticated search, indexing status and retry, and a 32-query synthetic evaluation. Python 3.13.18 on Windows verified PyTorch and Sentence Transformers compatibility. A cold PyTorch request exceeded four minutes during integration, so the app uses the same pinned checkpoint's official ONNX export for CPU inference. **57 backend tests** passed on Windows, including real vectors, migration and rollback, recovery, and exact and HNSW authorization. **36 frontend tests**, ESLint, TypeScript, and the production build passed. Managed Windows startup, status, smoke check, and shutdown passed on API port `18081` and frontend port `15174`.
+
+The evaluation measured 96% Recall@1, 100% Recall@3 and Recall@5, and MRR@5 of 0.98 in both modes. Exact warm retrieval took 15.649 ms median and 21.372 ms p95. The restored database advanced to `20261202_0003`. The owner's existing IT policy returned at rank 1 for a paraphrased account-recovery query, with similarity 0.4417 and 34.10 ms warm retrieval. The check read the published version and kept private excerpts out of output. [Phase 4 architecture](ARCHITECTURE.md#phase-4-semantic-retrieval) · [Evaluation results](RETRIEVAL_EVALUATION.md)
+
+Chrome uploaded a synthetic account recovery policy, observed ingestion and indexing readiness, ran natural-language search, and opened its authorized source version. Overview displayed live indexing counts. The mobile employee run excluded the synthetic private document. The browser reported no unexpected console errors. Captures are under `.local/screenshots/phase-4/` as `desktop-indexed-document.png`, `desktop-semantic-search.png`, `desktop-authorized-source.png`, and `mobile-authorized-results.png`.
+
+The first Chrome attempt measured authenticated resource reads that exceeded the previous five-second timeout. Workspace requests now have a 20-second default and the health check keeps its five-second limit. The final check passed using the host's ONNX runtime and the isolated pgvector database.
+
+### Phase 4 database reconciliation · 3 December 2026
+
+The restored database on port `55433` remains at `20261202_0003` with pgvector `0.8.7`. No application services were running during reconciliation. Transaction-scoped table locks prevented writes during verification and reconciliation. All ten shared domain tables, effective permissions, and all ten original audit rows matched. The restored-only `embedding_ready` event matched the successful indexing job and was preserved.
+
+The restored database retained all six refresh-session rows, revoked the one remaining unrevoked row, and recorded an audit event. No sessions were copied from the original. Rollback-scoped API checks verified fresh login, refresh rotation, and rejection of revoked cookies and access tokens.
+
+After owner approval, the final parity check passed with locks held on both databases and on the launcher. The local configuration switched to port `55433` with embeddings enabled. An in-process API check against the configured database verified readiness, fresh login, restored document access and original download, and rank-one semantic retrieval of the expected published version. A synthetic upload passed parsing, publication, indexing, and rank-one retrieval. The test account, rows, and temporary storage were rolled back or removed. Managed startup and status, live `/ready`, and the API and frontend smoke check passed. The original database, its backup, and the protected previous configuration remain available. [Rollback procedure](../infrastructure/README.md#roll-back-this-workspaces-phase-4-cutover)
 
 ## Phase 3 verification
 

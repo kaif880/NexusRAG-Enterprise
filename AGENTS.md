@@ -26,3 +26,9 @@
 - Apply the same collection and document authorization to lists, statistics, versions, previews, chunks, and original downloads. Authorize both objects when crossing an ID boundary. Keep scoped grants and upload rights separate.
 - Use UUID-derived private storage paths and bounded parsing subprocesses. Treat filenames and extracted text as untrusted data. Keep log and audit events free of file contents. Publish a replacement only after the chunks and successful job state commit.
 - Verify migration and ingestion changes against isolated PostgreSQL databases and separate `.local` storage roots. Keep user data, originals, runtime state, and verification captures out of Git.
+
+## Embeddings and retrieval
+
+- Use the pinned local MiniLM ONNX export, CPU wheels, and data-only caches under `.local`. Keep tokenizer limits and embedding dimensions verified. Preserve published chunks when preparing token-bounded passages.
+- Index current published versions through leased jobs. Apply collection scope, document scope, publication, and archival predicates inside vector SQL. Never log query text, passages, or vectors.
+- Run vector migration and model tests on disposable PostgreSQL databases with pgvector. Use the synthetic retrieval fixture for evaluation and report measured exact and HNSW results separately. Obtain owner approval before switching a configured development database.

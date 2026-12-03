@@ -91,6 +91,7 @@ class DocumentChunk(Base):
 
     __table_args__ = (
         UniqueConstraint("version_id", "position", name="uq_document_chunk_order"),
+        UniqueConstraint("version_id", "id", name="uq_document_chunk_version_id"),
         CheckConstraint("position >= 0 AND length(text) > 0", name="ck_document_chunk_bounds"),
     )
 

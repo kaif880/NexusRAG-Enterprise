@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import type { AuthContextValue } from '../features/auth/auth'
 import { HealthProvider } from '../features/health/HealthProvider'
 import { PreferencesProvider } from '../features/preferences/PreferencesProvider'
 import { preferencesKey } from '../features/preferences/preferences'
+import type { RequestOptions } from '../lib/api'
 import { modules } from './modules'
 import { appRoutes, RouteError } from './routes'
 
@@ -30,10 +31,10 @@ const dialogs = {
   close(this: HTMLDialogElement) { this.removeAttribute('open') },
 }
 
-function renderApp(pathname = '/', routes = appRoutes) {
+function renderApp(pathname = '/', routes = appRoutes, auth = admin) {
   const router = createMemoryRouter(routes, { initialEntries: [pathname] })
   const view = render(<PreferencesProvider><HealthProvider>
-    <AuthContext.Provider value={admin}><RouterProvider router={router} /></AuthContext.Provider>
+    <AuthContext.Provider value={auth}><RouterProvider router={router} /></AuthContext.Provider>
   </HealthProvider></PreferencesProvider>)
   return { ...view, router }
 }
@@ -162,6 +163,38 @@ describe('local preferences', () => {
 })
 
 describe('unavailable services', () => {
+  it('reports unavailable model assets and disables semantic search', async () => {
+    renderApp('/search', appRoutes, { ...admin, request: async <T,>(path: string) => path === '/semantic/readiness'
+      ? { state: 'model_unavailable', max_top_k: 20 } as T : admin.request<T>(path) })
+    expect(await screen.findByText('The local embedding model is unavailable.')).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Search passages' }).disabled).toBe(true)
+  })
+
+  it('shows semantic source locations and links to the returned version', async () => {
+    const called = vi.fn()
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      called(path, options)
+      if (path === '/semantic/readiness') return { state: 'available', max_top_k: 20 } as T
+      if (path === '/semantic/search') return { latency_ms: 12, results: [{
+        passage_id: 'passage-1', document_id: 'document-1', version_id: 'version-2', version_number: 2,
+        chunk_position: 0, title: 'Recovery guide', collection: 'Help desk', excerpt: 'Reset password using the recovery portal.',
+        similarity: 0.8, source: { locations: [{ line: 2 }], start: 0, end: 40 },
+      }] } as T
+      return admin.request<T>(path)
+    }
+    renderApp('/search', appRoutes, { ...admin, request })
+    const search = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Search query' })
+    await waitFor(() => expect(search.disabled).toBe(false))
+    fireEvent.change(search, { target: { value: 'Reset password' } })
+    fireEvent.submit(screen.getByRole('form', { name: 'Semantic search' }))
+    expect(await screen.findByRole('heading', { name: 'Ranked passages' })).toBeTruthy()
+    expect(screen.getByText('line 2')).toBeTruthy()
+    expect(screen.getByText('Reset password').tagName).toBe('MARK')
+    expect(screen.getByRole('link', { name: 'Open source preview' }).getAttribute('href'))
+      .toBe('/knowledge-base?document=document-1&version=version-2')
+    expect(called).toHaveBeenCalledWith('/semantic/search', expect.objectContaining({ method: 'POST' }))
+  })
+
   it('allows local assistant drafts while Send remains disabled', async () => {
     renderApp('/assistant')
     await screen.findByText('API connected')

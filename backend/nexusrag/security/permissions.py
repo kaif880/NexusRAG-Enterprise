@@ -18,6 +18,7 @@ class Permission(StrEnum):
     DOCUMENT_READ = "documents:read"
     DOCUMENT_MANAGE = "documents:manage"
     DOCUMENT_PERMISSIONS = "documents:permissions"
+    EMBEDDINGS_MANAGE = "embeddings:manage"
 
 
 ROLE_PERMISSIONS = {

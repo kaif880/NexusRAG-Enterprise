@@ -1,6 +1,18 @@
 # Infrastructure
 
-The development stack uses PostgreSQL 17 via `compose.yaml`, FastAPI on `127.0.0.1:8000`, and Vite on `127.0.0.1:5173`. Compose binds the database port to loopback and keeps data in a named volume. The official pgvector image makes the extension available to a future migration. The Phase 2 Alembic migration creates the identity schema and seeds its roles.
+The development stack uses PostgreSQL 17 via `compose.yaml`, FastAPI on `127.0.0.1:8000`, and Vite on `127.0.0.1:5173`. Compose binds the database port to loopback and keeps data in a named volume. The official image provides pgvector for the Phase 4 migration.
+
+## Preserve an existing development database
+
+Keep the source connection and files in place. Take a custom-format PostgreSQL backup into a protected directory. Restore it into a separate PostgreSQL 17 database using a restricted application owner and reapply target-specific database grants as appropriate. Verify the archive checksum, schema revision, administrator, row counts and fingerprints, access grants, and normal application behavior. The file store remains a separate backup responsibility. Bootstrap test passwords over local peer authentication and keep the backup and credential files outside container mounts.
+
+On the restored target, create `vector` as a database administrator and apply Alembic revision `20261202_0003` with the application role. Verify its `vector(384)` schema, backfill, authorized retrieval, and browser behavior. The active connection changes only after owner approval.
+
+## Roll back this workspace's Phase 4 cutover
+
+The development connection uses the existing pgvector container on port `55433`. The original portable cluster on `55432` and the PostgreSQL dump remain available. The restricted backup directory under `.local` contains `backend.env.before-phase4-cutover`, the exact previous application configuration.
+
+Stop the managed API and workers before rollback. Preserve the restored database and its volume, and back up the shared original-file store before running the ingestion worker against the older database. Reconcile any writes made on `55433` since cutover. Restore the protected configuration to the ignored `backend/.env` with its access restrictions intact. It selects port `55432` with embeddings disabled. Start the workspace and verify `/ready`.
 
 ## Windows without Docker
 
@@ -28,4 +40,4 @@ $env:NEXUSRAG_JWT_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomN
 Remove-Variable dbPassword
 ```
 
-Continue with [migrations and administrator initialization](../README.md#migrate-and-initialize-the-administrator). Phase 2 runs on standard PostgreSQL. Installing pgvector separately becomes relevant when a later migration uses it.
+Continue with [migrations and administrator initialization](../README.md#migrate-and-initialize-the-administrator). Phase 3 can run on standard PostgreSQL at `20261202_0002`. The embedding schema requires pgvector binaries and extension provisioning.

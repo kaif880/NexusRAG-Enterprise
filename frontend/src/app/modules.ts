@@ -25,8 +25,7 @@ export const modules = [
   { id: 'knowledge', path: '/knowledge-base', title: 'Knowledge Base', section: 'Workspace', icon: BookOpen,
     summary: 'Organize documents, metadata, and ingestion status.', accent: 'teal' },
   { id: 'search', path: '/search', title: 'Intelligent Search', section: 'Workspace', icon: Search,
-    summary: 'Find relevant passages with keyword and semantic search.', accent: 'violet',
-    capabilities: ['Keyword and semantic search', 'Relevance ranking and filters', 'Source and version details'] },
+    summary: 'Find relevant passages in your published documents.', accent: 'violet' },
   { id: 'incidents', path: '/incidents', title: 'Incidents & Tickets', section: 'Workspace', icon: Ticket,
     summary: 'Investigate incidents and follow support tickets through resolution.', accent: 'amber',
     capabilities: ['Incident investigation', 'Support ticket tracking', 'Resolution history'] },
@@ -59,6 +58,7 @@ export type ModuleId = AppModule['id']
 
 const modulePermissions: Partial<Record<ModuleId, string>> = {
   knowledge: 'documents:read',
+  search: 'documents:read',
   incidents: 'it:workspace', workflows: 'it:workspace', approvals: 'it:workspace',
   evaluation: 'administration:preview', observability: 'administration:preview',
   security: 'audit:read', users: 'users:manage', departments: 'departments:manage',

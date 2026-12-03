@@ -6,11 +6,14 @@ import { BackendStatus } from '../health/BackendStatus'
 import { useAuth } from '../auth/auth'
 import { useResource } from '../identity/useResource'
 import type { DocumentStats } from '../knowledge/documents'
+import type { IndexingStats } from '../search/models'
 
 export function OverviewPage() {
   const { state } = useAuth()
   const { data: stats } = useResource<DocumentStats>(state.kind === 'authenticated' &&
     state.user.permissions.includes('documents:read') ? '/documents/stats' : null)
+  const { data: indexing } = useResource<IndexingStats>(state.kind === 'authenticated' &&
+    state.user.permissions.includes('documents:read') ? '/semantic/stats' : null)
   const visibleModules = state.kind === 'authenticated' ? modules.filter((module) => canOpenModule(module, state.user.permissions)) : []
   return (
     <div className="overview">
@@ -23,6 +26,12 @@ export function OverviewPage() {
         <div className="panel"><dt>Latest uploads in progress</dt><dd>{stats.processing}</dd></div>
         <div className="panel"><dt>Latest uploads failed</dt><dd>{stats.failed}</dd></div>
       </dl>}
+      {indexing?.enabled && <dl className="document-stats" aria-label="Accessible indexing statistics">
+        <div className="panel"><dt>Documents indexed</dt><dd>{indexing.ready}</dd></div>
+        <div className="panel"><dt>Awaiting indexing</dt><dd>{indexing.pending}</dd></div>
+        <div className="panel"><dt>Indexing in progress</dt><dd>{indexing.processing}</dd></div>
+        <div className="panel"><dt>Indexing failed</dt><dd>{indexing.failed}</dd></div>
+      </dl>}
 
       <section className="overview__modules" aria-labelledby="workspace-modules">
         <header className="section-heading">
@@ -32,7 +41,7 @@ export function OverviewPage() {
         <div className="module-grid">
           {visibleModules.filter((module) => 'accent' in module).map((module) => (
             <Link className="panel module-card" to={module.path} key={module.id}>
-              <div className="module-card__top"><IconTile icon={module.icon} accent={module.accent} />{module.id !== 'knowledge' && <PreviewBadge />}</div>
+              <div className="module-card__top"><IconTile icon={module.icon} accent={module.accent} />{(module.id === 'assistant' || 'capabilities' in module) && <PreviewBadge />}</div>
               <div className="module-card__title"><h3>{module.title}</h3><ArrowUpRight size={16} aria-hidden="true" /></div>
               <p>{module.summary}</p>
             </Link>

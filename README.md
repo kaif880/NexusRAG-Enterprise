@@ -2,11 +2,11 @@
 
 Secure Agentic AI for Enterprise Knowledge & IT Operations
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. Phase 3 adds secure document upload, extraction, chunking, version history, and a live Knowledge Base to the authenticated workspace. Retrieval, incidents, and agent workflows remain previews. See the [roadmap](docs/ROADMAP.md).
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports secure document ingestion, version history, and local semantic search with links to source versions. Incidents and agent workflows remain previews. See the [roadmap](docs/ROADMAP.md).
 
 ## Run on Windows PowerShell
 
-Use Python 3.13, Node.js 22.13 or later in the 22 LTS line, npm, and PostgreSQL 17. An existing local PostgreSQL instance works for Phase 3. The Compose file also provides a pgvector-ready option for later phases. The API and frontend bind to loopback.
+Use Python 3.13, Node.js 22.13 or later in the 22 LTS line, npm, and PostgreSQL 17 with pgvector for semantic search. The API and frontend bind to loopback.
 
 From the repository root, create the virtual environment and install the pinned dependencies. Public PyPI and npm registry access is needed for a fresh install.
 
@@ -34,9 +34,9 @@ $env:NEXUSRAG_DATABASE_URL = 'postgresql+psycopg://nexusrag_local:' + $env:POSTG
 
 If Docker is unavailable, see the Windows PostgreSQL setup in [infrastructure](infrastructure/README.md). Use the same application commands below with the resulting database URL.
 
-### Resume the portable database in this workspace
+### Resume this workspace's pgvector database
 
-The Phase 2 verification workspace has a portable PostgreSQL cluster on `127.0.0.1:55432` and a separate migrated development database. Its generated application configuration is in ignored `backend/.env`. If the cluster has stopped, run the following from the repository root. This workspace-specific path is created during local verification. Fresh checkouts can use Compose or an installed PostgreSQL server.
+The ignored `backend/.env` in this workspace selects PostgreSQL with pgvector on `127.0.0.1:55433`. If it is stopped, open Docker Desktop and run `docker start nexusrag-phase4-verify-postgres-1` to reuse the existing container and volume. The portable database on `55432` is retained for rollback. See the [rollback procedure](infrastructure/README.md#roll-back-this-workspaces-phase-4-cutover) before restoring the original configuration and using the commands below. Fresh checkouts can use Compose or an installed PostgreSQL server.
 
 ```powershell
 $pgRoot = (Resolve-Path '.\.local\postgres17').ProviderPath
@@ -72,7 +72,7 @@ Set-Location 'D:\NexusRAG-Enterprise'
 & .\scripts\Stop-NexusRAG.ps1
 ```
 
-Start checks the configured database and migration head, reuses PostgreSQL when it is already running, and launches the API, Vite, and ingestion worker in the background. It can start the workspace portable PostgreSQL cluster when configured for `127.0.0.1:55432`. Stop targets only processes recorded by these scripts. Logs are under `.local/dev-services-8000-5173/`. If the usual ports are in use, pass `-ApiPort` and `-FrontendPort` consistently to start, status, and stop, and configure the exact alternate frontend origin in `NEXUSRAG_CORS_ORIGINS`. Use the following manual commands if you prefer separate terminals.
+Start checks the configured database and migration head, then launches the API, Vite, and ingestion worker in the background. It adds the embedding worker when embeddings are enabled. Start this workspace's Docker database separately. The launcher can start the portable cluster when configured for `127.0.0.1:55432`. Status reports the configured loopback database port. Stop targets only processes recorded by these scripts. Logs are under `.local/dev-services-8000-5173/`. If the usual ports are in use, pass `-ApiPort` and `-FrontendPort` consistently to start, status, and stop, and configure the exact alternate frontend origin in `NEXUSRAG_CORS_ORIGINS`. Use the following manual commands if you prefer separate terminals.
 
 In terminal 1, start the backend from the repository root.
 
@@ -109,6 +109,24 @@ Sign in with the administrator you initialized. Use **User Management** to creat
 
 In **Knowledge Base**, create a collection and upload PDF, DOCX, TXT, CSV, or Markdown. The default upload limits are five files per batch and 10 MiB per file. Open a document's details to inspect its text, chunks, source locations, and versions. A scanned PDF needs OCR before extraction. The AI Assistant still supports local drafts as a preview. Browser captures are under the Git-ignored `.local/screenshots/` directory.
 
+## Enable local semantic search
+
+Use a PostgreSQL 17 instance with the `vector` extension available. The checked-in Compose image ships pgvector. Provision the extension in the selected database as a database administrator before applying Alembic revision `20261202_0003` with the application role. The [database setup and rollback notes](infrastructure/README.md) describe the isolated setup. Coordinate a connection change before switching a database that already contains data.
+
+Run the following from the repository root. The CPU wheels and dependency cache live in the workspace. The download command verifies the pinned official ONNX export and tokenizer before enabling offline inference.
+
+```powershell
+$env:PIP_CACHE_DIR = Join-Path (Get-Location) '.local\pip-cache'
+.\.venv\Scripts\python.exe -m pip install -r .\backend\requirements-embeddings.txt
+Push-Location .\backend
+..\.venv\Scripts\python.exe -m nexusrag.embeddings.cache
+Pop-Location
+```
+
+Set `NEXUSRAG_EMBEDDINGS_ENABLED=true` for the migrated pgvector database. Start the workspace with `scripts/Start-NexusRAG.ps1`. The launcher starts the additional embedding worker and the normal shutdown command stops it. The worker also queues previously published documents. Knowledge Base reports indexing status separately from file processing. **Intelligent Search** ranks accessible passages and links to their source versions. Embedding inference runs on the host CPU, so Docker only needs memory for PostgreSQL.
+
+Set `NEXUSRAG_RUN_MODEL_TESTS=1` to include the real model tests after preparing the cache. The retrieval benchmark uses a disposable pgvector database on `NEXUSRAG_TEST_SERVER_URL` and a synthetic corpus. [Evaluation methodology](docs/RETRIEVAL_EVALUATION.md)
+
 ## Local checks
 
 Run from the repository root. Start both servers before running the smoke check.
@@ -123,7 +141,7 @@ npm.cmd --prefix .\frontend run build
 & .\scripts\smoke.ps1
 ```
 
-To include the PostgreSQL suite, set `NEXUSRAG_TEST_SERVER_URL` to the local server's `postgres` maintenance database using a test-only role with `CREATEDB` on an isolated development cluster. Use the `postgresql+psycopg` driver and a loopback hostname. The suite creates and cleans up a uniquely named database for each case. With the variable unset, Pytest skips PostgreSQL integration cases. Never point migration downgrade commands at a database containing project data.
+To include the PostgreSQL suite, set `NEXUSRAG_TEST_SERVER_URL` to the local server's `postgres` maintenance database on an isolated test cluster with pgvector available. The test role must create disposable databases and enable `vector` in them. Use the `postgresql+psycopg` driver and a loopback hostname. The suite creates and cleans up a uniquely named database for each case. With the variable unset, Pytest skips PostgreSQL integration cases. Never point migration downgrade commands at a database containing project data.
 
 ## Documentation
 

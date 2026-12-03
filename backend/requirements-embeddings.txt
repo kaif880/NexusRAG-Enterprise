@@ -1,0 +1,7 @@
+# Optional CPU inference dependencies for the pinned MiniLM export.
+-r requirements.txt
+flatbuffers==25.12.19
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.36.2
+tokenizers==0.23.3

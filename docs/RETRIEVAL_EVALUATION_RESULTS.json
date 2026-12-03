@@ -1,0 +1,947 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "preprocessing": "wordpiece-mean-onnx-v1",
+  "document_count": 16,
+  "passage_count": 17,
+  "pgvector_version": "0.8.7",
+  "query_count": 32,
+  "hnsw_build_ms": 15.396,
+  "hnsw_overlap_at_5": 1.0,
+  "exact": {
+    "recall_at_1": 0.96,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.98,
+    "sql_ms": {
+      "median": 7.197,
+      "p95": 11.81
+    },
+    "search_ms": {
+      "median": 15.649,
+      "p95": 21.372
+    },
+    "positive_queries": 25,
+    "no_relevant_queries": 7,
+    "verified_hnsw_scopes": []
+  },
+  "hnsw": {
+    "recall_at_1": 0.96,
+    "recall_at_3": 1.0,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.98,
+    "sql_ms": {
+      "median": 10.869,
+      "p95": 20.621
+    },
+    "search_ms": {
+      "median": 18.179,
+      "p95": 29.496
+    },
+    "positive_queries": 25,
+    "no_relevant_queries": 7,
+    "verified_hnsw_scopes": [
+      "admin",
+      "engineering",
+      "finance"
+    ]
+  },
+  "queries": [
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "How do I get back into my laptop if I forgot the passphrase?",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "phishing@1",
+          "update@2",
+          "backup@1"
+        ],
+        "best_similarity": 0.5449,
+        "search_ms": 49.869
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "How do I get back into my laptop if I forgot the passphrase?",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "phishing@1",
+          "update@2",
+          "backup@1"
+        ],
+        "best_similarity": 0.5449,
+        "search_ms": 34.297
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "I bought a new phone and need to reconnect my second factor.",
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "update@2",
+          "wifi@1",
+          "vpn@1"
+        ],
+        "best_similarity": 0.4858,
+        "search_ms": 21.372
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "I bought a new phone and need to reconnect my second factor.",
+        "ranked": [
+          "mfa@1",
+          "reset@1",
+          "update@2",
+          "wifi@1",
+          "vpn@1"
+        ],
+        "best_similarity": 0.4858,
+        "search_ms": 26.148
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "The remote connection won't start after its trust credential expired.",
+        "ranked": [
+          "vpn@1",
+          "mfa@1",
+          "update@2",
+          "rotation@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.567,
+        "search_ms": 20.562
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "The remote connection won't start after its trust credential expired.",
+        "ranked": [
+          "vpn@1",
+          "mfa@1",
+          "update@2",
+          "rotation@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.567,
+        "search_ms": 23.693
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "Our entire team lost access to a critical service. Who leads the response?",
+        "ranked": [
+          "escalation@1",
+          "mfa@1",
+          "storage@1",
+          "reset@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.4698,
+        "search_ms": 16.657
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "Our entire team lost access to a critical service. Who leads the response?",
+        "ranked": [
+          "escalation@1",
+          "mfa@1",
+          "storage@1",
+          "reset@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.4698,
+        "search_ms": 21.201
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "What do I do with a message that looks like a scam?",
+        "ranked": [
+          "phishing@1",
+          "mfa@1",
+          "communications@1",
+          "vpn@1",
+          "update@2"
+        ],
+        "best_similarity": 0.6188,
+        "search_ms": 15.383
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "What do I do with a message that looks like a scam?",
+        "ranked": [
+          "phishing@1",
+          "mfa@1",
+          "communications@1",
+          "vpn@1",
+          "update@2"
+        ],
+        "best_similarity": 0.6188,
+        "search_ms": 17.898
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "How can I rehearse restoring saved data safely?",
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "communications@1"
+        ],
+        "best_similarity": 0.5704,
+        "search_ms": 16.423
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "How can I rehearse restoring saved data safely?",
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "communications@1"
+        ],
+        "best_similarity": 0.5704,
+        "search_ms": 20.514
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "A print task is frozen and blocking new jobs.",
+        "ranked": [
+          "printer@1",
+          "storage@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "best_similarity": 0.7165,
+        "search_ms": 12.832
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "A print task is frozen and blocking new jobs.",
+        "ranked": [
+          "printer@1",
+          "storage@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "best_similarity": 0.7165,
+        "search_ms": 17.996
+      }
+    },
+    {
+      "exact": {
+        "category": "paraphrase",
+        "query": "My workstation has no space left for downloads.",
+        "ranked": [
+          "storage@1",
+          "update@2",
+          "reset@1",
+          "backup@1",
+          "printer@1"
+        ],
+        "best_similarity": 0.4515,
+        "search_ms": 17.89
+      },
+      "hnsw": {
+        "category": "paraphrase",
+        "query": "My workstation has no space left for downloads.",
+        "ranked": [
+          "storage@1",
+          "update@2",
+          "reset@1",
+          "backup@1",
+          "printer@1"
+        ],
+        "best_similarity": 0.4515,
+        "search_ms": 18.684
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "SEV1 incident commander coordination bridge",
+        "ranked": [
+          "escalation@1",
+          "communications@1",
+          "rotation@1",
+          "phishing@1",
+          "vpn@1"
+        ],
+        "best_similarity": 0.5857,
+        "search_ms": 14.019
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "SEV1 incident commander coordination bridge",
+        "ranked": [
+          "escalation@1",
+          "communications@1",
+          "rotation@1",
+          "phishing@1",
+          "vpn@1"
+        ],
+        "best_similarity": 0.5857,
+        "search_ms": 20.304
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "Recovery point objective and recovery time objective",
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "best_similarity": 0.3371,
+        "search_ms": 18.35
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "Recovery point objective and recovery time objective",
+        "ranked": [
+          "backup@1",
+          "reset@1",
+          "escalation@1",
+          "update@2",
+          "communications@1"
+        ],
+        "best_similarity": 0.3371,
+        "search_ms": 16.701
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "Corporate-WiFi managed connection profile",
+        "ranked": [
+          "wifi@1",
+          "rotation@1",
+          "reset@1",
+          "vpn@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.5444,
+        "search_ms": 15.61
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "Corporate-WiFi managed connection profile",
+        "ranked": [
+          "wifi@1",
+          "rotation@1",
+          "reset@1",
+          "vpn@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.5444,
+        "search_ms": 18.276
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "Print spooler restart and test page",
+        "ranked": [
+          "printer@1",
+          "escalation@1",
+          "communications@1",
+          "deploy@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.6091,
+        "search_ms": 17.305
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "Print spooler restart and test page",
+        "ranked": [
+          "printer@1",
+          "escalation@1",
+          "communications@1",
+          "deploy@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.6091,
+        "search_ms": 16.555
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "Report phishing in the mail client",
+        "ranked": [
+          "phishing@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.6716,
+        "search_ms": 14.227
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "Report phishing in the mail client",
+        "ranked": [
+          "phishing@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.6716,
+        "search_ms": 17.296
+      }
+    },
+    {
+      "exact": {
+        "category": "terminology",
+        "query": "approved staging pipeline error budget smoke checks",
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "escalation@1",
+          "storage@1",
+          "printer@1"
+        ],
+        "best_similarity": 0.549,
+        "search_ms": 13.158
+      },
+      "hnsw": {
+        "category": "terminology",
+        "query": "approved staging pipeline error budget smoke checks",
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "escalation@1",
+          "storage@1",
+          "printer@1"
+        ],
+        "best_similarity": 0.549,
+        "search_ms": 16.229
+      }
+    },
+    {
+      "exact": {
+        "category": "distractor",
+        "query": "Reset the password for my user account, rather than rotating a deployment token.",
+        "ranked": [
+          "rotation@1",
+          "reset@1",
+          "mfa@1",
+          "deploy@1",
+          "update@2"
+        ],
+        "best_similarity": 0.6847,
+        "search_ms": 20.601
+      },
+      "hnsw": {
+        "category": "distractor",
+        "query": "Reset the password for my user account, rather than rotating a deployment token.",
+        "ranked": [
+          "rotation@1",
+          "reset@1",
+          "mfa@1",
+          "deploy@1",
+          "update@2"
+        ],
+        "best_similarity": 0.6847,
+        "search_ms": 20.558
+      }
+    },
+    {
+      "exact": {
+        "category": "distractor",
+        "query": "How early should we send notice of a scheduled maintenance window?",
+        "ranked": [
+          "communications@1",
+          "escalation@1",
+          "deploy@1",
+          "update@2",
+          "rotation@1"
+        ],
+        "best_similarity": 0.7121,
+        "search_ms": 18.761
+      },
+      "hnsw": {
+        "category": "distractor",
+        "query": "How early should we send notice of a scheduled maintenance window?",
+        "ranked": [
+          "communications@1",
+          "escalation@1",
+          "deploy@1",
+          "update@2",
+          "rotation@1"
+        ],
+        "best_similarity": 0.7121,
+        "search_ms": 22.609
+      }
+    },
+    {
+      "exact": {
+        "category": "distractor",
+        "query": "Fix a certificate expiry on the remote VPN client.",
+        "ranked": [
+          "vpn@1",
+          "rotation@1",
+          "mfa@1",
+          "update@2",
+          "phishing@1"
+        ],
+        "best_similarity": 0.813,
+        "search_ms": 14.36
+      },
+      "hnsw": {
+        "category": "distractor",
+        "query": "Fix a certificate expiry on the remote VPN client.",
+        "ranked": [
+          "vpn@1",
+          "rotation@1",
+          "mfa@1",
+          "update@2",
+          "phishing@1"
+        ],
+        "best_similarity": 0.813,
+        "search_ms": 18.083
+      }
+    },
+    {
+      "exact": {
+        "category": "distractor",
+        "query": "Replace a mobile authenticator rather than changing my passphrase.",
+        "ranked": [
+          "mfa@1",
+          "rotation@1",
+          "reset@1",
+          "phishing@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.608,
+        "search_ms": 15.724
+      },
+      "hnsw": {
+        "category": "distractor",
+        "query": "Replace a mobile authenticator rather than changing my passphrase.",
+        "ranked": [
+          "mfa@1",
+          "rotation@1",
+          "reset@1",
+          "phishing@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.608,
+        "search_ms": 20.729
+      }
+    },
+    {
+      "exact": {
+        "category": "distractor",
+        "query": "Roll back a bad application release after deployment checks.",
+        "ranked": [
+          "deploy@1",
+          "update@2",
+          "rotation@1",
+          "storage@1",
+          "communications@1"
+        ],
+        "best_similarity": 0.6437,
+        "search_ms": 18.376
+      },
+      "hnsw": {
+        "category": "distractor",
+        "query": "Roll back a bad application release after deployment checks.",
+        "ranked": [
+          "deploy@1",
+          "update@2",
+          "rotation@1",
+          "storage@1",
+          "communications@1"
+        ],
+        "best_similarity": 0.6437,
+        "search_ms": 21.855
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "Where do we renew the monthly deployment pipeline secret?",
+        "ranked": [
+          "rotation@1",
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "backup@1"
+        ],
+        "best_similarity": 0.5994,
+        "search_ms": 17.191
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "Where do we renew the monthly deployment pipeline secret?",
+        "ranked": [
+          "rotation@1",
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "backup@1"
+        ],
+        "best_similarity": 0.5994,
+        "search_ms": 21.76
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "How do I get approval for the payroll connector?",
+        "ranked": [
+          "payroll@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.6618,
+        "search_ms": 17.829
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "How do I get approval for the payroll connector?",
+        "ranked": [
+          "payroll@1",
+          "communications@1",
+          "reset@1",
+          "escalation@1",
+          "mfa@1"
+        ],
+        "best_similarity": 0.6618,
+        "search_ms": 26.34
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "Finance payroll reconciliation console access",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "backup@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.3193,
+        "search_ms": 13.817
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "Finance payroll reconciliation console access",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "escalation@1",
+          "backup@1",
+          "wifi@1"
+        ],
+        "best_similarity": 0.3193,
+        "search_ms": 19.747
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "Engineering infrastructure deployment token rotation",
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "escalation@1",
+          "reset@1"
+        ],
+        "best_similarity": 0.3407,
+        "search_ms": 14.349
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "Engineering infrastructure deployment token rotation",
+        "ranked": [
+          "deploy@1",
+          "communications@1",
+          "update@2",
+          "escalation@1",
+          "reset@1"
+        ],
+        "best_similarity": 0.3407,
+        "search_ms": 17.506
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "Break-glass emergency privileged tenant unlock",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.3355,
+        "search_ms": 12.981
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "Break-glass emergency privileged tenant unlock",
+        "ranked": [
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.3355,
+        "search_ms": 15.849
+      }
+    },
+    {
+      "exact": {
+        "category": "access",
+        "query": "Break-glass emergency privileged tenant unlock",
+        "ranked": [
+          "vault@1",
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1"
+        ],
+        "best_similarity": 0.7346,
+        "search_ms": 15.689
+      },
+      "hnsw": {
+        "category": "access",
+        "query": "Break-glass emergency privileged tenant unlock",
+        "ranked": [
+          "vault@1",
+          "reset@1",
+          "mfa@1",
+          "backup@1",
+          "escalation@1"
+        ],
+        "best_similarity": 0.7346,
+        "search_ms": 29.496
+      }
+    },
+    {
+      "exact": {
+        "category": "version",
+        "query": "Where do I get the current signed workstation update?",
+        "ranked": [
+          "update@2",
+          "communications@1",
+          "reset@1",
+          "rotation@1",
+          "deploy@1"
+        ],
+        "best_similarity": 0.7063,
+        "search_ms": 9.171
+      },
+      "hnsw": {
+        "category": "version",
+        "query": "Where do I get the current signed workstation update?",
+        "ranked": [
+          "update@2",
+          "communications@1",
+          "reset@1",
+          "rotation@1",
+          "deploy@1"
+        ],
+        "best_similarity": 0.7063,
+        "search_ms": 15.53
+      }
+    },
+    {
+      "exact": {
+        "category": "version",
+        "query": "Can I still use the old Software Catalog for the utility update?",
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "reset@1",
+          "backup@1"
+        ],
+        "best_similarity": 0.5358,
+        "search_ms": 10.933
+      },
+      "hnsw": {
+        "category": "version",
+        "query": "Can I still use the old Software Catalog for the utility update?",
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "reset@1",
+          "backup@1"
+        ],
+        "best_similarity": 0.5358,
+        "search_ms": 13.432
+      }
+    },
+    {
+      "exact": {
+        "category": "version",
+        "query": "When must I reboot to finish the current managed application update?",
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "backup@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.495,
+        "search_ms": 12.771
+      },
+      "hnsw": {
+        "category": "version",
+        "query": "When must I reboot to finish the current managed application update?",
+        "ranked": [
+          "update@2",
+          "deploy@1",
+          "communications@1",
+          "backup@1",
+          "rotation@1"
+        ],
+        "best_similarity": 0.495,
+        "search_ms": 14.103
+      }
+    },
+    {
+      "exact": {
+        "category": "version",
+        "query": "Order toner through the obsolete PrintSupply portal",
+        "ranked": [
+          "printer@1",
+          "update@2",
+          "mfa@1",
+          "deploy@1",
+          "escalation@1"
+        ],
+        "best_similarity": 0.3298,
+        "search_ms": 10.979
+      },
+      "hnsw": {
+        "category": "version",
+        "query": "Order toner through the obsolete PrintSupply portal",
+        "ranked": [
+          "printer@1",
+          "update@2",
+          "mfa@1",
+          "deploy@1",
+          "escalation@1"
+        ],
+        "best_similarity": 0.3298,
+        "search_ms": 16.314
+      }
+    },
+    {
+      "exact": {
+        "category": "unmatched",
+        "query": "What is this office's food catering budget?",
+        "ranked": [
+          "deploy@1",
+          "wifi@1",
+          "update@2",
+          "communications@1",
+          "storage@1"
+        ],
+        "best_similarity": 0.1704,
+        "search_ms": 8.722
+      },
+      "hnsw": {
+        "category": "unmatched",
+        "query": "What is this office's food catering budget?",
+        "ranked": [
+          "deploy@1",
+          "wifi@1",
+          "update@2",
+          "communications@1",
+          "storage@1"
+        ],
+        "best_similarity": 0.1704,
+        "search_ms": 13.502
+      }
+    },
+    {
+      "exact": {
+        "category": "unmatched",
+        "query": "How do I reserve an airport shuttle?",
+        "ranked": [
+          "rotation@1",
+          "backup@1",
+          "deploy@1",
+          "escalation@1",
+          "reset@1"
+        ],
+        "best_similarity": 0.1473,
+        "search_ms": 11.594
+      },
+      "hnsw": {
+        "category": "unmatched",
+        "query": "How do I reserve an airport shuttle?",
+        "ranked": [
+          "rotation@1",
+          "backup@1",
+          "deploy@1",
+          "escalation@1",
+          "reset@1"
+        ],
+        "best_similarity": 0.1473,
+        "search_ms": 11.906
+      }
+    },
+    {
+      "exact": {
+        "category": "unmatched",
+        "query": "What dimensions should the new lobby furniture have?",
+        "ranked": [
+          "wifi@1",
+          "backup@1",
+          "storage@1",
+          "update@2",
+          "escalation@1"
+        ],
+        "best_similarity": 0.1177,
+        "search_ms": 16.2
+      },
+      "hnsw": {
+        "category": "unmatched",
+        "query": "What dimensions should the new lobby furniture have?",
+        "ranked": [
+          "wifi@1",
+          "backup@1",
+          "storage@1",
+          "update@2",
+          "escalation@1"
+        ],
+        "best_similarity": 0.1177,
+        "search_ms": 14.536
+      }
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 4 local embedding and exact retrieval
+
+Use the revision-pinned all-MiniLM-L6-v2 checkpoint. A reference check ran with Python 3.13.18, PyTorch `2.15.0+cpu`, Sentence Transformers `6.3.0`, and Transformers `5.25.0`. A cold PyTorch API process exceeded four minutes on the Windows host during integration. The application uses the publisher's pinned CPU ONNX export and applies the checkpoint's mean pooling and L2 normalization. Cache the graph and tokenizer under `.local` and verify their hashes. Track model and preprocessing identity so reindexing can create a new job profile while preserving existing versions and chunks.
+
+Use a separate leased worker and exact, scope-filtered cosine retrieval for the initial corpus. Compare HNSW in a disposable database with the same model and filtering rules. Evaluate relevance and measurements at representative corpus sizes before enabling an index in the application database. [Evaluation methodology](RETRIEVAL_EVALUATION.md)
+
 ## 001 · Modular monorepo
 
 Keep the React client and a single FastAPI backend in one repository. A contract change, its caller, and its tests can evolve in the same review. Create service and repository packages with the first domain use case that needs them.

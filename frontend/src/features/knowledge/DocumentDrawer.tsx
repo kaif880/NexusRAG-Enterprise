@@ -7,6 +7,7 @@ import { Pagination, ResourceStatus } from '../identity/IdentityUi'
 import type { UserRecord } from '../identity/models'
 import { useOperation, usePolling, useResource } from '../identity/useResource'
 import type { Page } from '../identity/useResource'
+import type { IndexingStatus } from '../search/models'
 import { failureMessages, jobLabels, visibilityLabels } from './documents'
 import type { DocumentChunk, DocumentRecord, Preview, Scope, UploadLimits, Version } from './documents'
 import { ScopeFields, UploadForm } from './UploadForm'
@@ -103,19 +104,22 @@ function VersionContent({ path, version }: { path: string; version: Version }) {
   </section>
 }
 
-export function DocumentDrawer({ documentId, options, settings, close, changed }: {
-  documentId: string; options: ScopeOptions; settings?: UploadLimits; close: () => void; changed: () => void
+export function DocumentDrawer({ documentId, initialVersion = '', options, settings, close, changed }: {
+  documentId: string; initialVersion?: string; options: ScopeOptions; settings?: UploadLimits; close: () => void; changed: () => void
 }) {
   const { request } = useAuth()
   const path = '/documents/' + documentId
-  const [versionId, setVersionId] = useState('')
+  const [versionId, setVersionId] = useState(initialVersion)
   const [offset, setOffset] = useState(0)
   const [confirm, setConfirm] = useState(false)
   const [notice, setNotice] = useState('')
   const item = useResource<DocumentRecord>(path, true)
   const history = useResource<Page<Version>>(path + '/versions?limit=20&offset=' + offset, true)
+  const indexing = useResource<IndexingStatus>(path + '/indexing', true)
   const permissions = useResource<PermissionBody>(options.isAdmin ? path + '/permissions' : null)
-  const version = history.data?.items.find((entry) => entry.id === versionId) ?? item.data?.latest
+  const fromHistory = history.data?.items.find((entry) => entry.id === versionId)
+  const linked = useResource<Version>(versionId && !fromHistory ? path + '/versions/' + versionId : null)
+  const version = versionId ? fromHistory ?? linked.data : item.data?.latest
   const versionPath = path + '/versions/' + version?.id
   const { reload } = item
   const reloadHistory = history.reload
@@ -123,6 +127,7 @@ export function DocumentDrawer({ documentId, options, settings, close, changed }
     (!!item.data && ['pending', 'processing'].includes(item.data.latest.processing.state))
   usePolling(processing, reload)
   usePolling(processing, reloadHistory)
+  usePolling(['pending', 'processing', 'awaiting_ingestion'].includes(indexing.data?.state ?? '') && !item.data?.archived_at, indexing.reload)
   const { busy, error, run } = useOperation()
 
   function updated(text: string) {
@@ -147,6 +152,21 @@ export function DocumentDrawer({ documentId, options, settings, close, changed }
           {notice && <p className="form-notice" role="status">{notice}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </section>
+        <section className="document-drawer-section" aria-label="Semantic indexing">
+          <h3>Semantic indexing</h3>
+          {indexing.error || !indexing.data ? <ResourceStatus error={indexing.error} retry={indexing.reload} /> : <>
+            <p role="status">{({ disabled: 'Disabled', awaiting_ingestion: 'Awaiting a published version', pending: 'Pending',
+              processing: 'Generating embeddings', ready: 'Indexed', failed: 'Indexing failed' })[indexing.data.state]}
+              {indexing.data.state === 'ready' && ` · ${indexing.data.passage_count} passages`}
+              {indexing.data.attempts > 0 && ` · Attempt ${indexing.data.attempts} of ${indexing.data.max_attempts}`}</p>
+            {indexing.data.error_code === 'embedding_model_unavailable' && <p className="form-error">The local embedding model was unavailable.</p>}
+            {indexing.data.can_retry && <button type="button" className="button button--secondary" disabled={busy}
+              onClick={() => void run(async () => {
+                await request(path + '/indexing/retry', { method: 'POST' })
+                indexing.reload()
+              })}>Retry indexing</button>}
+          </>}
+        </section>
         <section className="document-drawer-section" aria-labelledby="document-versions-heading">
           <h3 id="document-versions-heading">Version history</h3>
           {history.error || !history.data ? <ResourceStatus error={history.error} retry={reloadHistory} /> : <>
@@ -160,6 +180,7 @@ export function DocumentDrawer({ documentId, options, settings, close, changed }
             <Pagination page={history.data} change={setOffset} />
           </>}
         </section>
+        {versionId && !version && <ResourceStatus error={linked.error} retry={linked.reload} />}
         {version && <section className="document-drawer-section" aria-label="Selected version metadata">
           <h3>Version {version.number} · {jobLabels[version.processing.stage]}</h3>
           <dl className="document-facts">

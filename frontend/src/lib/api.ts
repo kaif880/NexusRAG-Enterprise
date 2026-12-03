@@ -1,5 +1,6 @@
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8000'
 const REQUEST_TIMEOUT_MS = 5_000
+const WORKSPACE_REQUEST_TIMEOUT_MS = 20_000
 
 export interface BackendHealth {
   status: 'ok'
@@ -32,6 +33,7 @@ export interface RequestOptions {
   token?: string
   cookie?: boolean
   signal?: AbortSignal
+  timeoutMs?: number
 }
 
 export class ApiRequestError extends Error {
@@ -47,7 +49,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
   if (options.cookie) headers.set('X-CSRF-Protection', '1')
   if (options.json !== undefined) headers.set('Content-Type', 'application/json')
-  const timeout = AbortSignal.timeout(options.form ? 65_000 : options.responseType === 'blob' ? 30_000 : REQUEST_TIMEOUT_MS)
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? (options.form ? 65_000 : options.responseType === 'blob' ? 30_000 : WORKSPACE_REQUEST_TIMEOUT_MS))
   const response = await fetch(apiUrl(`/api/v1${path}`), {
     method: options.method ?? 'GET', headers, cache: 'no-store',
     credentials: options.cookie ? 'include' : 'omit',

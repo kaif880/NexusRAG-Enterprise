@@ -1,5 +1,12 @@
 # Security
 
+## Phase 4 retrieval controls
+
+- The authenticated actor's current roles and data scope are checked in SQL before ranking. The query also requires a current published version, an active document, and a completed job for the configured embedding profile. The HNSW evaluation uses the same eligibility conditions. Private grants can be revoked without reindexing.
+- Search requests use bounded JSON bodies, a query length limit, the model's real token limit, and a capped Top-K. The API omits vectors from responses and stores no query text. Logs omit query content, source passages, vectors, and authentication material.
+- The cached checkpoint uses a verified official ONNX graph and tokenizer. The runtime loads those local data assets and uses the CPU provider. The worker bounds concurrent CPU inference.
+- A restore into an isolated cluster precedes an active database switch. Preserve the original PostgreSQL instance and backup. A migration can add embedding tables while leaving the existing administrator, original files, and published chunks intact.
+
 ## Phase 3 document controls
 
 | Operation | Employee | IT Engineer | Admin |

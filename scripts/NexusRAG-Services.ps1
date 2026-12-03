@@ -18,7 +18,7 @@ $pgData = Join-Path $pgRoot 'phase2-data'
 $pgCtl = Join-Path $pgRoot 'bin\pg_ctl.exe'
 $pgServer = Join-Path $pgRoot 'bin\postgres.exe'
 $pgPid = Join-Path $pgData 'postmaster.pid'
-$order = @('worker', 'frontend', 'api', 'postgres')
+$order = @('embedding', 'worker', 'frontend', 'api', 'postgres')
 $runtimeLock = [IO.File]::Open((Join-Path $local 'dev-services.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 $state = @{}
 
@@ -83,7 +83,8 @@ function Test-NexusPort([int]$Port) {
 }
 
 function Wait-NexusReady([string]$Name, [scriptblock]$Check) {
-    for ($attempt = 0; $attempt -lt 25; $attempt++) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(90)
+    while ([DateTime]::UtcNow -lt $deadline) {
         if (!(Get-NexusOwnedProcess $Name)) { throw "$Name exited during startup. Check $runtime\$Name.err.log." }
         try { if (& $Check) { return } } catch { }
         Start-Sleep -Milliseconds 450
@@ -102,6 +103,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 from nexusrag.config.settings import Settings
+from nexusrag.embeddings.cache import cached, model_directory
 from nexusrag.repositories.database import Database
 
 try:
@@ -110,8 +112,10 @@ try:
     if url is None or not settings.auth_enabled:
         print(json.dumps({"result": "configuration"}))
     elif sys.argv[-1] == "config":
-        print(json.dumps({"result": "configured", "portable": url.host in {"127.0.0.1", "localhost"} and url.port == 55432,
-                          "frontend_allowed": sys.argv[-2] in settings.frontend_origins}))
+        loopback_port = (url.port or 5432) if url.host in {"127.0.0.1", "localhost"} else None
+        print(json.dumps({"result": "configured", "portable": loopback_port == 55432, "loopback_port": loopback_port,
+                          "frontend_allowed": sys.argv[-2] in settings.frontend_origins,
+                          "embeddings": settings.embeddings_enabled}))
     else:
         database = Database(url)
         try:
@@ -119,7 +123,14 @@ try:
                 connection.execute(text("SELECT 1"))
                 current = set(MigrationContext.configure(connection).get_current_heads())
                 latest = set(ScriptDirectory.from_config(Config("alembic.ini")).get_heads())
-                print(json.dumps({"result": "ready" if current == latest else "migration"}))
+                compatible = current == latest or (not settings.embeddings_enabled and current == {"20261202_0002"})
+                vector = not settings.embeddings_enabled or connection.scalar(text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')"
+                ))
+                result = "ready" if compatible and vector else "migration"
+                if result == "ready" and settings.embeddings_enabled and not cached(model_directory(settings)):
+                    result = "model"
+                print(json.dumps({"result": result}))
         finally:
             database.close()
 except Exception:
@@ -138,11 +149,19 @@ try {
     if (Test-Path -LiteralPath $statePath) {
         $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -AsHashtable
     }
+    $configuration = if (Test-Path -LiteralPath $python) { Invoke-NexusDatabaseProbe }
     if ($Action -eq 'Status') {
         foreach ($name in $order) {
             $running = Get-NexusOwnedProcess $name
             if ($running) { Write-Output "$name is running under NexusRAG (PID $($running.Id))." }
-            elseif ($name -eq 'postgres' -and (Test-NexusPort 55432)) { Write-Output 'PostgreSQL port 55432 is listening outside this script.' }
+            elseif ($name -eq 'postgres' -and $configuration.loopback_port) {
+                $databasePort = $configuration.loopback_port
+                if (Test-NexusPort $databasePort) {
+                    Write-Output "Configured PostgreSQL port $databasePort is listening outside this script."
+                } else {
+                    Write-Output "Configured PostgreSQL port $databasePort is not listening."
+                }
+            }
             elseif ($name -eq 'api' -and (Test-NexusPort $ApiPort)) { Write-Output "API port $ApiPort is listening outside this script." }
             elseif ($name -eq 'frontend' -and (Test-NexusPort $FrontendPort)) { Write-Output "Frontend port $FrontendPort is listening outside this script." }
             else { Write-Output "$name has no running script-owned process." }
@@ -151,7 +170,9 @@ try {
     }
     if ($Action -eq 'Stop') {
         foreach ($name in $order) { Stop-NexusProcess $name }
-        if (Test-NexusPort 55432) { Write-Output 'PostgreSQL on port 55432 is still listening outside this script.' }
+        if ($configuration.loopback_port -and (Test-NexusPort $configuration.loopback_port)) {
+            Write-Output "Configured PostgreSQL port $($configuration.loopback_port) is still listening outside this script."
+        }
         return
     }
 
@@ -160,7 +181,6 @@ try {
     if (!(Test-Path -LiteralPath (Join-Path $frontend 'node_modules\vite\bin\vite.js'))) {
         throw 'Install the frontend dependencies with npm ci first.'
     }
-    $configuration = Invoke-NexusDatabaseProbe
     if ($configuration.result -ne 'configured') { throw 'Configure the PostgreSQL URL and JWT key in backend/.env.' }
     if (!$configuration.frontend_allowed) { throw "Include $frontendUrl in NEXUSRAG_CORS_ORIGINS before starting." }
     foreach ($portEntry in @{ api = $ApiPort; frontend = $FrontendPort }.GetEnumerator()) {
@@ -183,9 +203,17 @@ try {
         if ($database.result -eq 'migration') {
             throw 'Apply Alembic upgrade head to the configured database before starting services.'
         }
-        if ($database.result -ne 'ready') { throw 'PostgreSQL is unavailable. Check the configured server and application credentials.' }
+        if ($database.result -eq 'model') { throw 'Prepare the pinned model with python -m nexusrag.embeddings.cache from backend.' }
+        if ($database.result -ne 'ready') {
+            if ($configuration.loopback_port -eq 55433) {
+                throw 'PostgreSQL on port 55433 is unavailable. Check the existing pgvector container and the application credentials.'
+            }
+            throw 'PostgreSQL is unavailable. Check the configured server and application credentials.'
+        }
 
-        foreach ($name in @('api', 'frontend', 'worker')) {
+        $services = @('api', 'frontend', 'worker')
+        if ($configuration.embeddings) { $services += 'embedding' }
+        foreach ($name in $services) {
             if (Get-NexusOwnedProcess $name) { continue }
             $executable = if ($name -eq 'frontend') { $node } else { $python }
             $directory = if ($name -eq 'frontend') { $frontend } else { $backend }
@@ -193,6 +221,7 @@ try {
                 'api' { @('-m','uvicorn','nexusrag.main:create_app','--factory','--host','127.0.0.1','--port',"$ApiPort",'--no-access-log','--no-proxy-headers') }
                 'frontend' { @('node_modules/vite/bin/vite.js','--port',"$FrontendPort",'--strictPort') }
                 'worker' { @('-m','nexusrag.ingestion.worker') }
+                'embedding' { @('-m','nexusrag.embeddings.worker') }
             }
             $parameters = @{
                 FilePath = $executable
@@ -219,6 +248,9 @@ try {
         Wait-NexusReady 'api' { (Invoke-WebRequest "$apiUrl/ready" -TimeoutSec 2).StatusCode -eq 200 }
         Wait-NexusReady 'frontend' { (Invoke-WebRequest $frontendUrl -TimeoutSec 2).StatusCode -eq 200 }
         Wait-NexusReady 'worker' { Select-String -LiteralPath (Join-Path $runtime 'worker.out.log') -SimpleMatch 'NexusRAG ingestion worker started.' -Quiet }
+        if ($configuration.embeddings) {
+            Wait-NexusReady 'embedding' { Select-String -LiteralPath (Join-Path $runtime 'embedding.out.log') -SimpleMatch 'NexusRAG embedding worker started.' -Quiet }
+        }
     } catch {
         foreach ($name in $order) {
             if ($name -in $started) { Stop-NexusProcess $name }
