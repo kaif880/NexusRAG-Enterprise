@@ -107,7 +107,7 @@ describe('route composition', () => {
 describe('incident tickets', () => {
   it('searches, opens a ticket and updates status with the current version', async () => {
     const ticket = {
-      id: 'ticket-fixture', ticket_id: 'INC-000001', kind: 'incident', title: 'Office network', status: 'open',
+      id: '00000000-0000-4000-8000-000000000071', ticket_id: 'INC-000001', kind: 'incident', title: 'Office network', status: 'open',
       severity: 'medium', priority: 'p3', department_name: 'Engineering', assignee_name: null,
       description: '<script>synthetic report</script>', updated_at: '2026-12-03T00:00:00Z', version: 2,
       allowed_statuses: ['in_progress'],
@@ -124,7 +124,7 @@ describe('incident tickets', () => {
       }
       if (path.includes('/assignees')) return [] as T
       if (path.includes('/history')) return page([]) as T
-      if (path.endsWith('/ticket-fixture')) return ticket as T
+      if (path.endsWith('/' + ticket.id)) return ticket as T
       if (path.startsWith('/incidents?')) return page([ticket]) as T
       return admin.request<T>(path)
     }
@@ -137,7 +137,7 @@ describe('incident tickets', () => {
     expect(description.querySelector('script')).toBeNull()
     fireEvent.change(screen.getByRole('combobox', { name: 'Next status' }), { target: { value: 'in_progress' } })
     fireEvent.click(screen.getByRole('button', { name: 'Update status' }))
-    await waitFor(() => expect(calls).toHaveBeenCalledWith('/incidents/ticket-fixture/status', {
+    await waitFor(() => expect(calls).toHaveBeenCalledWith(`/incidents/${ticket.id}/status`, {
       version: 2, status: 'in_progress', resolution: null,
     }))
     expect(await screen.findByText('INC-000001 updated.')).toBeTruthy()
@@ -154,6 +154,41 @@ describe('incident tickets', () => {
       state: { kind: 'authenticated', user: { ...admin.state.user, permissions: ['workspace:access'] } } })
     expect(screen.getByRole('heading', { name: 'Access denied' })).toBeTruthy()
     expect(calls).not.toHaveBeenCalledWith(expect.stringContaining('/incidents'), expect.anything())
+  })
+
+  it('runs a read-only investigation and separates hypotheses from linked evidence', async () => {
+    const id = '00000000-0000-4000-8000-000000000072'
+    const related = '00000000-0000-4000-8000-000000000073'
+    const ticket = {
+      id, ticket_id: 'INC-000001', kind: 'incident', title: 'Gateway connectivity', status: 'open',
+      severity: 'medium', priority: 'p3', department_name: 'Engineering', assignee_name: null,
+      description: 'Connection dropped.', updated_at: '2026-12-03T00:00:00Z', version: 1,
+      allowed_statuses: ['in_progress'],
+    }
+    const calls = vi.fn()
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      if (path === '/agents/run') {
+        calls(options?.json)
+        return { result: { action: 'investigate', data: {
+          status: 'hypotheses_available', incident: ticket, related_incidents: [],
+          evidence: [{ id: 1, source: { kind: 'resolution', incident_id: related, ticket_id: 'INC-000002',
+            title: 'Previous gateway issue', excerpt: '<script>Recorded link fault</script>' } }],
+          hypotheses: [{ category: 'connectivity', evidence_id: 1, quote: 'Recorded link fault',
+            diagnostic_step: 'Review existing network-health records.' }],
+        } } } as T
+      }
+      if (path.endsWith('/' + id)) return ticket as T
+      if (path.includes('/assignees')) return [] as T
+      return admin.request<T>(path, options)
+    }
+    renderApp('/incidents?ticket=' + id, appRoutes, { ...admin, request })
+    fireEvent.click(await screen.findByRole('button', { name: 'Investigate incident' }))
+    expect(await screen.findByRole('heading', { name: 'Verified ticket summary' })).toBeTruthy()
+    expect(screen.getByText('These hypotheses require human verification.')).toBeTruthy()
+    expect(screen.getByText('<script>Recorded link fault</script>').querySelector('script')).toBeNull()
+    expect(screen.getByRole('link', { name: 'INC-000002 · Previous gateway issue' }).getAttribute('href'))
+      .toBe('/incidents?ticket=' + related)
+    expect(calls).toHaveBeenCalledWith({ action: 'investigate', incident_id: id })
   })
 })
 

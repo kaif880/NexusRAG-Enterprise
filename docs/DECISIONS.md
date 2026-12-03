@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 7B evidence-based investigation
+
+Route investigations by a selected incident ID. Run four fixed read tools in one request-owned MCP worker under the shared deadline. Use same-department resolved tickets and published keyword search to collect evidence without loading MiniLM for this workflow. The API independently re-runs the scoped source queries before using the tool output and again after generation.
+
+Use the existing local provider for at most one generation. Constrain it to cause categories and exact quotes from supplied evidence. Build diagnostic suggestions from predefined manual checks. The report separates current ticket records and retrieved evidence from possible causes, and can return retrieved evidence when the local provider is disabled.
+
 ## Phase 7A incident lifecycle
 
 Use one department-scoped queue for incidents and support requests. PostgreSQL generates a shared unique sequence number and the public ticket ID includes the type prefix. Internal API URLs use immutable UUIDs. A ticket keeps its department and type throughout the lifecycle.

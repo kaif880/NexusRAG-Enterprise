@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { PageHeading } from '../../components/ui'
 import { ApiRequestError, errorMessage } from '../../lib/api'
 import type { RequestOptions } from '../../lib/api'
 import { useAuth } from '../auth/auth'
 import { kinds, priorities, severities, statuses } from './models'
 import type { Assignee, Department, HistoryEntry, Page, Ticket, TicketDetail } from './models'
+import { InvestigationPanel } from './InvestigationPanel'
 import './incidents.css'
 
 const endpoint = '/incidents'
+const ticketKey = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const pageSize = 20
 const date = (value: string) => new Date(value).toLocaleString()
 const names = { created: 'Created', assigned: 'Assignment changed', classified: 'Classification changed', transitioned: 'Status changed' }
@@ -89,7 +92,9 @@ export function IncidentsPage() {
   const [revision, setRevision] = useState(0)
   const [filters, setFilters] = useState('')
   const [offset, setOffset] = useState(0)
-  const [selected, setSelected] = useState<string>()
+  const [params, setParams] = useSearchParams()
+  const selection = params.get('ticket')
+  const selected = selection && ticketKey.test(selection) ? selection : null
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState('')
   const canWrite = state.kind === 'authenticated' && state.user.permissions.includes('incidents:write')
@@ -113,7 +118,7 @@ export function IncidentsPage() {
       <section className="panel management-card">
         <div className="panel-heading ticket-heading"><h2>Ticket queue</h2>
           {canWrite && <button type="button" className="button button--primary"
-            onClick={() => { setSelected(undefined); setCreating(true); setNotice('') }}>New ticket</button>}
+            onClick={() => { setParams({}); setCreating(true); setNotice('') }}>New ticket</button>}
         </div>
         <form className="identity-form ticket-form-grid" onSubmit={submitSearch}>
           <label className="ticket-wide">Search tickets<input type="search" name="q" maxLength={120} placeholder="Ticket ID or keywords" /></label>
@@ -129,7 +134,7 @@ export function IncidentsPage() {
               <th scope="col">Severity</th><th scope="col">Priority</th></tr></thead>
               <tbody>{page.items.map((ticket) => <tr key={ticket.id}>
                 <td><button type="button" className="button button--secondary"
-                  onClick={() => { setSelected(ticket.id); setCreating(false); setNotice('') }}
+                  onClick={() => { setParams({ ticket: ticket.id }); setCreating(false); setNotice('') }}
                   aria-pressed={selected === ticket.id}>{ticket.ticket_id}</button>
                   <small className="ticket-label">{ticket.title}</small><small>{ticket.department_name}</small></td>
                 <td><span className="record-status">{statuses[ticket.status]}</span></td>
@@ -141,8 +146,8 @@ export function IncidentsPage() {
         </>}</TicketResource>
       </section>
       <div className="management-aside">
-        {creating && <CreateTicket close={() => setCreating(false)} onSaved={(ticket) => {
-          setCreating(false); setSelected(ticket.id); setNotice(`${ticket.ticket_id} created.`); reload()
+        {creating && !selected && <CreateTicket close={() => setCreating(false)} onSaved={(ticket) => {
+          setCreating(false); setParams({ ticket: ticket.id }); setNotice(`${ticket.ticket_id} created.`); reload()
         }} />}
         {selected && <TicketPanel key={selected} id={selected} revision={revision} canWrite={canWrite}
           onSaved={(ticket) => { setNotice(`${ticket.ticket_id} updated.`); reload() }} reload={reload} />}
@@ -189,6 +194,9 @@ function CreateTicket({ close, onSaved }: { close: () => void; onSaved: (ticket:
 function TicketPanel({ id, revision, canWrite, onSaved, reload }: {
   id: string; revision: number; canWrite: boolean; onSaved: (ticket: TicketDetail) => void; reload: () => void
 }) {
+  const { state } = useAuth()
+  const permissions = state.kind === 'authenticated' ? state.user.permissions : []
+  const canInvestigate = permissions.includes('it:workspace') && permissions.includes('documents:read')
   const path = `${endpoint}/${id}`
   const ticket = useTicketResource<TicketDetail>(path, revision)
   const [offset, setOffset] = useState(0)
@@ -207,6 +215,7 @@ function TicketPanel({ id, revision, canWrite, onSaved, reload }: {
         <TicketActions key={item.version} item={item} path={path} onSaved={(updated) => {
           setOffset(0); onSaved(updated)
         }} reload={reload} />}
+      {canInvestigate && <InvestigationPanel key={item.version} incidentId={id} />}
       <div className="panel-heading"><h3>Ticket history</h3></div>
       <TicketResource result={history}>{(page) => <>
         <ol className="ticket-history">{page.items.map((entry) => <li key={entry.id}>

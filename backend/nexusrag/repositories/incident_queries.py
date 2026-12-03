@@ -3,7 +3,8 @@ import re
 from sqlalchemy import and_, false, func, literal_column, select, true
 
 from nexusrag.models.identity import Role, User
-from nexusrag.models.incidents import Incident
+from nexusrag.models.incidents import Incident, IncidentEvent
+from nexusrag.repositories.hybrid_queries import any_lexeme_query
 from nexusrag.security.permissions import RoleCode
 
 _SEARCH_CONFIG = literal_column("'simple'::regconfig")
@@ -42,6 +43,24 @@ def search_scope(actor, filters):
 def find_incident(db, actor, incident_id, *, lock=False):
     query = select(Incident).where(Incident.id == incident_id, department_scope(actor, Incident.department_id))
     return db.scalar(query.with_for_update() if lock else query)
+
+
+def similar_resolved_incidents(db, actor, anchor):
+    query = any_lexeme_query(_SEARCH_CONFIG, func.to_tsvector(_SEARCH_CONFIG, anchor.title))
+    return db.scalars(select(Incident).where(
+        department_scope(actor, Incident.department_id), Incident.department_id == anchor.department_id,
+        Incident.id != anchor.id, Incident.status.in_(("resolved", "closed")),
+        Incident.search_vector.bool_op("@@")(query),
+    ).order_by(func.ts_rank_cd(Incident.search_vector, query).desc(), Incident.updated_at.desc(), Incident.id).limit(3))
+
+
+def recent_resolutions(db, actor, anchor, related_ids):
+    return db.execute(select(IncidentEvent, Incident).join(
+        Incident, Incident.id == IncidentEvent.incident_id,
+    ).where(
+        department_scope(actor, Incident.department_id), Incident.department_id == anchor.department_id,
+        Incident.id.in_([anchor.id, *related_ids]), IncidentEvent.resolution.is_not(None),
+    ).distinct(Incident.id).order_by(Incident.id, IncidentEvent.id.desc()))
 
 
 def eligible_assignees(department_id):

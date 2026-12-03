@@ -20,6 +20,15 @@ from nexusrag.services.agent_tools import AgentTools
 from nexusrag.services.audit import record_event
 from nexusrag.services.authentication import user_for_session
 from nexusrag.services.documents import details
+from nexusrag.services import investigation_sources
+
+
+INCIDENT_TOOLS = {
+    "incident_details": investigation_sources.lookup,
+    "similar_incidents": investigation_sources.similar,
+    "resolution_history": investigation_sources.resolution_history,
+    "incident_knowledge": investigation_sources.knowledge_search,
+}
 
 
 def failure(status: int) -> types.CallToolResult:
@@ -60,6 +69,10 @@ def create_server(tools: AgentTools, user_id):
                 with anyio.fail_after(25):
                     if name == "knowledge_search":
                         result = await tools.search(args)
+                    elif name in INCIDENT_TOOLS:
+                        result = await tools.read(
+                            lambda db, actor: INCIDENT_TOOLS[name](db, actor, args.incident_id), incident=True,
+                        )
                     elif name == "document_lookup":
                         def lookup(db, actor):
                             item = details(db, actor, args.document_id, tools.request_id, audit_denial=False)
@@ -67,8 +80,10 @@ def create_server(tools: AgentTools, user_id):
                                                   current_version_id=item.current_version_id)
 
                         result = await tools.read(lookup)
-                    else:
+                    elif name == "service_health":
                         result = await tools.read(lambda db, actor: ToolHealth(status="ready"))
+                    else:
+                        raise ApiError(422, "mcp_tool_not_allowed", "Choose an allowed tool.")
                     if len(result.model_dump_json().encode("utf-8")) > MAX_RESULT_BYTES:
                         raise ApiError(503, "mcp_result_limit", "The tool result was too large.")
                 response = types.CallToolResult(content=[], structured_content=result.model_dump(mode="json"))

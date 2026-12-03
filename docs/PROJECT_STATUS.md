@@ -1,8 +1,18 @@
 # Project status
 
-**Phase 7A incident management foundation on Windows · 3 December 2026**
+**Phase 7B read-only incident investigation on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 7B read-only incident investigation
+
+Started from `48ccf46`. The incident interface requests a bounded LangGraph investigation. One private stdio MCP worker gathers the target, same-department resolved tickets, their recent resolution notes, and authorized published keyword matches. The API validates current scope and evidence before and after model generation. Reports show quoted evidence, labeled hypotheses, and manual checks. The provider performs at most one generation.
+
+Before applying revision `20261203_0005` on port 55433, verified the prior protected archive checksum and catalogs, then created and verified a fresh protected custom-format dump. The new revision, GIN search index, and pgvector were verified. Against the configured database, readiness, a fresh synthetic login, authorized queue search, and ticket history passed. The synthetic account and ticket were rolled back.
+
+The focused backend run passed **15 tests**, covering real MCP authorization, exclusion of restricted documents and resolutions, permission revocation during generation, insufficient evidence, and existing worker cleanup and graph regressions. All **36 frontend tests** passed, along with ESLint, TypeScript, and the production build. Investigation synthesis used a deterministic provider. Live LLM quality, Linux and hosted CI verification, and assisted mutations remain open. [Investigation architecture](ARCHITECTURE.md#phase-7b-read-only-investigation)
+
+Chrome ran the investigation through the authenticated API and real MCP in **8.70 s** with one synthetic historical resolution and one deterministic provider call. It rendered the hypothesis separately from the evidence, opened the linked historical ticket, and passed the 390 px viewport check and local health and CORS smoke. A slower cold worker triggered the original transport timeout during verification. The investigation batch now has a bounded 45-second budget.
 
 ## Phase 7A incident management foundation
 
@@ -14,7 +24,7 @@ Five focused PostgreSQL tests passed, including migration metadata parity, reten
 
 The focused frontend suite passed **35 tests**. ESLint, TypeScript, and the production build passed.
 
-The configured development database on port 55433 remains on revision `20261203_0004`. Deployment of additive revision `20261203_0005` remains pending. Assisted incident investigation, approvals, Linux and hosted CI verification remain open. [Incident architecture](ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
+Phase 7A completed with disposable migration verification. Phase 7B applied additive revision `20261203_0005` to the configured development database. [Incident architecture](ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
 
 ## Phase 6D agent security and evaluation
 

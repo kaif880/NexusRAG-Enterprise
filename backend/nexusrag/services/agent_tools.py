@@ -16,7 +16,7 @@ from nexusrag.mcp_client import LocalMcpClient
 from nexusrag.models.identity import User
 from nexusrag.repositories.database import Database
 from nexusrag.repositories.embedding_queries import database_ready, verify_passages
-from nexusrag.schemas.agents import AgentAction, AgentRequest, AgentResult, GroundedResult, RetrievalResult
+from nexusrag.schemas.agents import AgentAction, AgentRequest, AgentResult, GroundedResult, InvestigationResult, RetrievalResult
 from nexusrag.schemas.answers import AnswerQuery
 from nexusrag.schemas.embeddings import SemanticResults
 from nexusrag.schemas.mcp import SearchArguments
@@ -24,6 +24,7 @@ from nexusrag.security.permissions import Permission, grant_permissions
 from nexusrag.services.answer_provider import AnswerProvider
 from nexusrag.services.answers import answer_from_sources, answer_question, collect_sources, validate_citations
 from nexusrag.services.audit import record_event
+from nexusrag.services.investigations import investigate
 from nexusrag.services.retrieval import semantic_search
 
 T = TypeVar("T")
@@ -42,11 +43,14 @@ class AgentTools:
     embeddings_enabled: bool
     mcp: LocalMcpClient | None = None
 
-    def authorize_read(self, db: Session) -> User:
+    def authorize_read(self, db: Session, *, incident: bool = False) -> User:
         db.expire_all()
         actor = self.authenticate(db)
         permissions = grant_permissions([role.code for role in actor.roles])
-        if not {Permission.IT_WORKSPACE, Permission.DOCUMENT_READ} <= permissions:
+        required = {Permission.IT_WORKSPACE, Permission.DOCUMENT_READ}
+        if incident:
+            required.add(Permission.INCIDENT_READ)
+        if not required <= permissions:
             actor_id = actor.id
             db.rollback()
             db.execute(_STATEMENT_TIMEOUT)
@@ -55,7 +59,7 @@ class AgentTools:
             raise ApiError(403, "permission_denied", "You do not have permission to run this workflow.")
         return actor
 
-    async def read(self, operation: Callable[[Session, User], T]) -> T:
+    async def read(self, operation: Callable[[Session, User], T], *, incident: bool = False) -> T:
         def execute() -> T:
             if not _DATABASE_SLOTS.acquire(blocking=False):
                 raise ApiError(503, "agent_busy", "The read-only agent is busy.")
@@ -64,7 +68,7 @@ class AgentTools:
                 with self.database.sessions() as db:
                     db.execute(text("SET TRANSACTION READ ONLY"))
                     db.execute(_STATEMENT_TIMEOUT)
-                    return operation(db, self.authorize_read(db))
+                    return operation(db, self.authorize_read(db, incident=incident))
             except SQLAlchemyError:
                 raise ApiError(503, "agent_database_unavailable", "The agent could not read the database.") from None
             finally:
@@ -101,13 +105,17 @@ class AgentTools:
         return result
 
     async def run(self, action: AgentAction, request: AgentRequest) -> AgentResult:
-        if action != request.action or action not in {"retrieve", "answer"}:
+        if action != request.action or action not in {"retrieve", "answer", "investigate"}:
             raise ApiError(422, "unsupported_agent_action", "Choose a supported read-only action.")
-        await self.read(lambda db, actor: None)
-        filters = {"collection_id": request.collection_id, "document_id": request.document_id}
+        await self.read(lambda db, actor: None, incident=action == "investigate")
         if self.mcp is None:
             raise ApiError(503, "mcp_unavailable", "The local tool is unavailable.")
         client = self.mcp
+        if action == "investigate":
+            if request.incident_id is None:
+                raise ApiError(422, "invalid_agent_request", "Choose an incident to investigate.")
+            return InvestigationResult(data=await investigate(self, client, request.incident_id))
+        filters = {"collection_id": request.collection_id, "document_id": request.document_id}
         if action == "retrieve":
             return RetrievalResult(data=await self.verified_search(client, SearchArguments(query=request.query, **filters)))
         query = AnswerQuery(question=request.query, **filters)

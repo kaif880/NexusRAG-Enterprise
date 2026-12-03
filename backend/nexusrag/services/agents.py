@@ -66,8 +66,10 @@ async def execute(state: AgentState, runtime: Runtime[RunContext]) -> dict:
         outcome = "cancelled"
         raise
     except ApiError as error:
-        if error.status in {401, 403}:
+        if error.status in {401, 403, 404}:
             outcome = "denied"
+        elif error.status == 504:
+            outcome = "timed_out"
         raise
     finally:
         log_event("agent_tool_execution", context, action, outcome, start)
@@ -77,10 +79,12 @@ builder = StateGraph(AgentState, context_schema=RunContext)
 builder.add_node("route", route)
 builder.add_node("retrieve", execute)
 builder.add_node("answer", execute)
+builder.add_node("investigate", execute)
 builder.add_edge(START, "route")
-builder.add_conditional_edges("route", choice, {"retrieve": "retrieve", "answer": "answer"})
+builder.add_conditional_edges("route", choice, {"retrieve": "retrieve", "answer": "answer", "investigate": "investigate"})
 builder.add_edge("retrieve", END)
 builder.add_edge("answer", END)
+builder.add_edge("investigate", END)
 graph = builder.compile()
 
 
@@ -111,8 +115,10 @@ async def run_agent(
         outcome = "cancelled"
         raise
     except ApiError as error:
-        if error.status in {401, 403}:
+        if error.status in {401, 403, 404}:
             outcome = "denied"
+        elif error.status == 504:
+            outcome = "timed_out"
         raise
     except Exception:
         raise ApiError(500, "agent_execution_failed", "The agent could not complete the request.") from None

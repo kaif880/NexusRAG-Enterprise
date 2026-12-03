@@ -5,6 +5,9 @@ from pydantic import Field, FiniteFloat, SecretStr, StrictBool
 
 from nexusrag.schemas.embeddings import SemanticHit, SemanticQuery, SemanticResults
 from nexusrag.schemas.identity import Input
+from nexusrag.schemas.investigations import (
+    IncidentKnowledge, IncidentReference, IncidentResolutions, InvestigationTicket, RelatedIncidents,
+)
 
 
 class SearchArguments(SemanticQuery):
@@ -55,6 +58,10 @@ TOOL_SCHEMAS = {
     "knowledge_search": (SearchArguments, SearchResults),
     "document_lookup": (LookupArguments, DocumentLookup),
     "service_health": (HealthArguments, ToolHealth),
+    "incident_details": (IncidentReference, InvestigationTicket),
+    "similar_incidents": (IncidentReference, RelatedIncidents),
+    "resolution_history": (IncidentReference, IncidentResolutions),
+    "incident_knowledge": (IncidentReference, IncidentKnowledge),
 }
 MAX_RESULT_BYTES = 32768
 BINDING_ENV = "NEXUSRAG_MCP_PRIVATE_BINDING"

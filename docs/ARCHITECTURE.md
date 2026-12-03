@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 7B read-only investigation
+
+The Incidents page calls `POST /api/v1/agents/run` with action `investigate` and the selected incident ID. The two-step graph issues one MCP batch with incident details, up to three related resolved tickets, recent resolution history, and up to three published knowledge excerpts. The batch has a 45-second transport deadline, including worker startup, within the existing graph deadline. Each worker call retains its 25-second limit. Similarity and knowledge retrieval use PostgreSQL keywords. Related tickets stay within the selected incident's department even for administrators.
+
+The API compares the MCP output with current scoped database results before calling the existing local provider. It verifies the evidence again before returning a generated report. Suggested causes need an exact supporting quote and remain hypotheses. Diagnostic steps come from a fixed list of manual checks. The report links to the authenticated ticket view and exact knowledge chunks.
+
 ## Phase 7A incidents and support tickets
 
 The existing Incidents & Tickets route uses the authenticated client to call `/api/v1/incidents`. The service provides paginated exact-ID and PostgreSQL keyword search, scoped details and history, and dedicated assignment, classification, and status endpoints. PostgreSQL generates the ticket number and indexes title and description search. Department and status restrictions are also enforced by the backend.

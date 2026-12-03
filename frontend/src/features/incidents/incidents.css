@@ -8,6 +8,10 @@
 .ticket-history { margin: 0; padding: 0.8rem 1rem 0.8rem 2rem; font-size: 0.84rem; }
 .ticket-history li + li { margin-top: 0.8rem; }
 .ticket-history li { overflow-wrap: anywhere; }
+.ticket-investigation { border-top: 1px solid var(--border); }
+.ticket-report { display: grid; gap: 0.45rem; font-size: 0.85rem; }
+.ticket-report ul { display: grid; gap: 0.55rem; padding-inline-start: 1.2rem; }
+.ticket-report a { text-decoration: underline; }
 .ticket-form-grid textarea {
   width: 100%;
   resize: vertical;

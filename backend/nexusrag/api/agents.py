@@ -65,7 +65,10 @@ async def run(
         database_url=SecretStr(url.render_as_string(hide_password=False)),
         user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
     )
-    async with LocalMcpClient(binding, on_event=mcp_events.append) as mcp:
+    # An investigation shares one worker across four reads. Leave the single-call
+    # deadline and the graph's overall deadline in place.
+    async with LocalMcpClient(binding, timeout=45 if body.action == "investigate" else 30,
+                              on_event=mcp_events.append) as mcp:
         tools = AgentTools(
             database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
             request_id=correlation, model=state.embedding_model, provider=state.answer_provider,

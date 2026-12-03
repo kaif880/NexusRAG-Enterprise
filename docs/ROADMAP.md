@@ -18,9 +18,10 @@ NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science c
 | 6C · Agent execution interface | Authenticated read-only workflow UI, completed execution events, cancellation, and exact citations | A browser retrieves authorized evidence through the graph and MCP and opens its cited passage |
 | 6D · Agent security and evaluation | API and tool authorization, verification of MCP results, bounded worker lifecycle, and synthetic evaluation | Scoped access, spoofed requests, malformed responses, and worker teardown are exercised with recorded outcomes |
 | 7A · Incident management foundation | PostgreSQL incidents and support tickets, scoped queue, assignment, lifecycle, and resolution history | A browser creates and resolves a ticket while the API excludes cross-department access and records changes |
-| Later · Assisted IT operations | Read-only incident investigation and human approval for proposed actions | An investigation proposes an action, with mutation gated by authorized approval and an audit record |
+| 7B · Read-only incident investigation | Scoped MCP evidence retrieval, bounded investigation reports, and linked incident and document evidence | A browser opens a report with verifiable evidence, labeled hypotheses, and manual diagnostic suggestions |
+| Later · Assisted IT operations | Human approval for proposed incident actions | An investigation proposes an action, with mutation gated by authorized approval and an audit record |
 | Later · Evaluation and administration | Expanded evaluations, observability, costs, and administration dashboard | Evaluation records include citation quality, authorization failures, prompt injection handling, latency, and cost |
 
-Phases 6A through 6D cover the read-only workflow foundation. Phase 7A supplies the ticket lifecycle needed for future assisted IT operations. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
+Phases 6A through 6D cover the read-only workflow foundation. Phase 7A supplies the ticket lifecycle and Phase 7B adds read-only investigation. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
 
 Security runs through each phase. Authorization starts with the data model and applies to retrieval, citations, ticket actions, and administration. Prompt isolation and least-privilege tools become acceptance criteria when those features are introduced.

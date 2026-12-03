@@ -1,5 +1,11 @@
 # Security
 
+## Phase 7B investigation security
+
+Investigations require IT workspace, document-read, and incident-read permissions from the current session. Each incident tool rechecks the target's department before reading related tickets or resolution history. Published knowledge search applies document and collection scope. The API independently compares typed MCP results with current scoped records before provider use and checks them again after provider output.
+
+The provider receives bounded excerpts as untrusted data. Common injection markers are filtered, and the response schema accepts only known hypothesis categories with exact evidence quotes. Diagnostic suggestions are static review steps. The workflow has no diagnostic command or incident mutation tool. MCP outcome logs and audit events omit ticket text and document content.
+
 ## Phase 7A incident authorization
 
 Administrators can access tickets across departments. IT engineers can access and manage their own department's tickets. A ticket assigned to an individual stays visible to that department's authorized IT users. An eligible assignee must be active, in the ticket's department, and hold an administrator or IT engineer role at assignment time.

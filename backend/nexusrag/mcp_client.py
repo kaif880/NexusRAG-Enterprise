@@ -21,7 +21,7 @@ from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, Lo
 
 logger = logging.getLogger("nexusrag")
 _SLOTS = BoundedSemaphore(1)
-_ERRORS = {401: "Authentication required.", 403: "You do not have permission to read documents.",
+_ERRORS = {401: "Authentication required.", 403: "You do not have permission to use this tool.",
            404: "The requested document resource was not found.", 422: "The tool arguments were invalid.",
            503: "The local tool is unavailable.", 504: "The local tool timed out."}
 
@@ -75,20 +75,29 @@ class LocalMcpClient:
         )
 
     async def call(self, name: str, arguments):
-        if name not in TOOL_SCHEMAS:
-            raise ApiError(422, "mcp_tool_not_allowed", "Choose an allowed tool.")
-        input_model, output_model = TOOL_SCHEMAS[name]
-        try:
-            payload = input_model.model_validate(arguments).model_dump(mode="json")
-        except ValueError:
-            raise ApiError(422, "invalid_mcp_arguments", _ERRORS[422]) from None
+        results = await self.call_batch(((name, arguments),))
+        return results[0]
+
+    async def call_batch(self, calls):
+        if not 1 <= len(calls) <= 4:
+            raise ApiError(422, "mcp_call_limit", "The workflow exceeded its tool call limit.")
+        invocations = []
+        for name, arguments in calls:
+            if name not in TOOL_SCHEMAS:
+                raise ApiError(422, "mcp_tool_not_allowed", "Choose an allowed tool.")
+            inputs, outputs = TOOL_SCHEMAS[name]
+            try:
+                payload = inputs.model_validate(arguments).model_dump(mode="json")
+            except ValueError:
+                raise ApiError(422, "invalid_mcp_arguments", _ERRORS[422]) from None
+            invocations.append((name, payload, outputs))
         # LangGraph cancels nodes with asyncio.Task.cancel(). Keep the SDK transport
         # in its own task so the worker's AnyIO shutdown can finish without native cancellation.
         stop = anyio.CancelScope()
 
         async def dispatch():
             with stop:
-                return await self._exchange(name, payload, output_model)
+                return await self._exchange(invocations)
 
         task = asyncio.create_task(dispatch())
         self._pending[task] = stop
@@ -101,41 +110,36 @@ class LocalMcpClient:
                 await asyncio.shield(task)
             raise
 
-    async def _exchange(self, name, payload, output_model):
+    async def _exchange(self, invocations):
         if not _SLOTS.acquire(blocking=False):
             raise ApiError(503, "mcp_busy", "The local tool worker is busy.")
         start, outcome = perf_counter(), "failed"
+        name = invocations[0][0]
         try:
             failure = None
-            result = None
+            results = []
             with anyio.fail_after(self.timeout):
                 with open(os.devnull, "w", encoding="utf-8") as stderr:
                     async with stdio_client(self.parameters(), errlog=stderr) as streams, ClientSession(*streams) as session:
                         await session.initialize()
                         validate_catalog(await session.list_tools())
-                        response = await session.call_tool(name, payload)
-                        if (
-                            not isinstance(response, CallToolResult) or response.structured_content is None
-                            or response.content or response.meta is not None
-                        ):
-                            raise ValueError("Unexpected tool result.")
-                        body = response.structured_content
-                        if len(json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-                               .encode("utf-8")) > MAX_RESULT_BYTES:
-                            raise ValueError("Tool result exceeded its limit.")
-                        if response.is_error:
-                            status = body.get("status")
-                            if body.keys() != {"status"} or type(status) is not int or status not in _ERRORS:
-                                raise ValueError("Unexpected tool error.")
-                            failure = ApiError(status, "mcp_tool_failed", _ERRORS[status])
-                        else:
-                            result = output_model.model_validate(body)
+                        for index, (tool_name, payload, output_model) in enumerate(invocations):
+                            if index:
+                                self._record(name, "succeeded", start)
+                                start = perf_counter()
+                            name = tool_name
+                            response = await session.call_tool(name, payload)
+                            result = validate_result(response, output_model)
+                            if isinstance(result, ApiError):
+                                failure = result
+                                break
+                            results.append(result)
             if failure is not None:
                 raise failure
-            if result is None:
+            if len(results) != len(invocations):
                 raise ValueError("Missing tool result.")
             outcome = "succeeded"
-            return result
+            return results
         except TimeoutError:
             outcome = "timed_out"
             raise ApiError(504, "mcp_timeout", _ERRORS[504]) from None
@@ -149,10 +153,29 @@ class LocalMcpClient:
             raise ApiError(503, "mcp_unavailable", _ERRORS[503]) from None
         finally:
             _SLOTS.release()
-            duration = round((perf_counter() - start) * 1000, 2)
-            if self.on_event is not None:
-                self.on_event(AgentEvent(source="mcp", tool=name, outcome=outcome, duration_ms=duration))
-            logger.info("mcp_tool_execution", extra={"request_fields": {
-                "request_id": str(self.binding.request_id), "tool": name, "outcome": outcome,
-                "duration_ms": duration,
-            }})
+            self._record(name, outcome, start)
+
+    def _record(self, name, outcome, start):
+        duration = round((perf_counter() - start) * 1000, 2)
+        if self.on_event is not None:
+            self.on_event(AgentEvent(source="mcp", tool=name, outcome=outcome, duration_ms=duration))
+        logger.info("mcp_tool_execution", extra={"request_fields": {
+            "request_id": str(self.binding.request_id), "tool": name, "outcome": outcome, "duration_ms": duration,
+        }})
+
+
+def validate_result(response, output_model):
+    if (
+        not isinstance(response, CallToolResult) or response.structured_content is None
+        or response.content or response.meta is not None
+    ):
+        raise ValueError("Unexpected tool result.")
+    body = response.structured_content
+    if len(json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")) > MAX_RESULT_BYTES:
+        raise ValueError("Tool result exceeded its limit.")
+    if not response.is_error:
+        return output_model.model_validate(body)
+    status = body.get("status")
+    if body.keys() != {"status"} or type(status) is not int or status not in _ERRORS:
+        raise ValueError("Unexpected tool error.")
+    return ApiError(status, "mcp_tool_failed", _ERRORS[status])

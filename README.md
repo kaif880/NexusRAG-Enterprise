@@ -165,6 +165,8 @@ Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `q
 
 Apply Alembic revision `20261203_0005` before using the ticket queue. Run `..\.venv\Scripts\python.exe -m alembic upgrade 20261203_0005` from `backend/` against the intended database. Administrators can work across departments, and IT engineers work in their own department. Use **New ticket** to report an incident or support request, then select its ticket ID to open its details, assignment, and history. [Incident lifecycle](docs/ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
 
+Choose **Investigate incident** in the ticket details to retrieve authorized historical resolutions and published knowledge. With the local answer provider enabled, the report can suggest possible causes and manual diagnostic checks grounded in quoted evidence. [Investigation workflow](docs/ARCHITECTURE.md#phase-7b-read-only-investigation)
+
 ## Local checks
 
 Phase 5D provides a matched retrieval comparison, a deterministic answer rubric, and a bounded Windows cold and warm Ollama pilot. [Reproduce the RAG evaluation](docs/RAG_EVALUATION_PHASE5D.md)

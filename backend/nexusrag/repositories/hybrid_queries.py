@@ -13,11 +13,15 @@ SOURCE_COLUMNS = (
 )
 
 
-def keyword_statement(actor, query, limit, collection_id=None, document_id=None):
-    # Build an OR query from PostgreSQL-normalized lexemes so natural-language questions need only a partial match.
-    terms = func.unnest(func.tsvector_to_array(chunk_search_vector(query))).column_valued("term")
+def any_lexeme_query(language, vector):
+    terms = func.unnest(func.tsvector_to_array(vector)).column_valued("term")
     lexemes = select(func.string_agg(func.quote_literal(terms), " | ")).scalar_subquery()
-    tsquery = func.to_tsquery(SEARCH_LANGUAGE, lexemes)
+    return func.to_tsquery(language, lexemes)
+
+
+def keyword_statement(actor, query, limit, collection_id=None, document_id=None):
+    # PostgreSQL-normalized lexemes allow a partial match on natural-language questions.
+    tsquery = any_lexeme_query(SEARCH_LANGUAGE, chunk_search_vector(query))
     vector = chunk_search_vector(DocumentChunk.text)
     score = func.ts_rank_cd(vector, tsquery).label("keyword_score")
     best = select(
