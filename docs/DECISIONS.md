@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 8B MCP and governance boundaries
+
+Keep the SDK sessions and tool contracts while enforcing frame and session bounds in the local stdio transport. Fail closed without a configured restricted worker login. Move tool outcome auditing to the parent so the worker does not need audit writes. Reuse the existing audit API with category filtering. Keep policy admission and resource limits local to each API process.
+
 ## Phase 8A approval execution
 
 Limit Phase 8A execution to a ticket history record. Sign the intent and decision separately in the API, and bind them to the actor, evidence, version, expiry, and exact server catalog template. Use the existing identity advisory lock, proposal and ticket locks, and locks on cited documents and collections. Commit the history record, resulting version, terminal state, and audit event together. This keeps execution idempotent without introducing a background worker or an MCP write surface.

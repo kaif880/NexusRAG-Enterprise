@@ -46,6 +46,13 @@ async def call_tool(ctx, params):
 
 async def main():
     Path(pid_file).write_text(str(os.getpid()), encoding="ascii")
+    if mode == "unterminated":
+        sys.stdout.write(" " * (70 * 1024))
+        sys.stdout.flush()
+        await anyio.sleep_forever()
+    if mode == "peer-request":
+        print('{"jsonrpc":"2.0","id":99,"method":"roots/list"}', flush=True)
+        await anyio.sleep_forever()
     if mode == "invalid-frame":
         print(marker, flush=True)
         return

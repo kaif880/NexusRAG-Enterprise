@@ -128,6 +128,12 @@ def rename_department(
     return DepartmentView.model_validate(department)
 
 
-def list_audit_events(db: Session, limit: int, offset: int) -> Page[AuditView]:
-    query = select(AuditEvent).order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+def list_audit_events(db: Session, limit: int, offset: int, category=None) -> Page[AuditView]:
+    query = select(AuditEvent)
+    if category == "ai":
+        query = query.where(AuditEvent.action.startswith("ai_", autoescape=True)
+                            | AuditEvent.action.startswith("mcp_", autoescape=True))
+    elif category == "approvals":
+        query = query.where(AuditEvent.action.startswith("approval_", autoescape=True))
+    query = query.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
     return paginate(db, query, limit, offset, AuditView.model_validate)

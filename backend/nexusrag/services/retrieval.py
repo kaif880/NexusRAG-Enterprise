@@ -52,10 +52,10 @@ def semantic_search(db, user_id, body: SemanticQuery, model, *, reauthorize=None
     return SemanticResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
 
 
-def ranked_search(db, user_id, body: SemanticQuery, model=None) -> list[RankedHit]:
+def ranked_search(db, user_id, body: SemanticQuery, model=None, *, reauthorize=None) -> list[RankedHit]:
     query = normalized_query(body.query)
     vector = encode_query(model, query) if model is not None else None
-    actor = current_search_actor(db, user_id)
+    actor = reauthorize() if reauthorize else current_search_actor(db, user_id)
     if vector is None:
         rows = search_keyword(db, actor, query, body.top_k, body.collection_id, body.document_id)
         return [RankedHit(**row, keyword_rank=rank) for rank, row in enumerate(rows, 1)]

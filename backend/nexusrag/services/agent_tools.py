@@ -42,6 +42,7 @@ class AgentTools:
     provider: AnswerProvider | None
     embeddings_enabled: bool
     mcp: LocalMcpClient | None = None
+    audit_denials: bool = True
 
     def authorize_read(self, db: Session, *, incident: bool = False) -> User:
         db.expire_all()
@@ -51,11 +52,12 @@ class AgentTools:
         if incident:
             required.add(Permission.INCIDENT_READ)
         if not required <= permissions:
-            actor_id = actor.id
-            db.rollback()
-            db.execute(_STATEMENT_TIMEOUT)
-            record_event(db, self.request_id, "permission_denied", "denied", actor_id=actor_id)
-            db.commit()
+            if self.audit_denials:
+                actor_id = actor.id
+                db.rollback()
+                db.execute(_STATEMENT_TIMEOUT)
+                record_event(db, self.request_id, "permission_denied", "denied", actor_id=actor_id)
+                db.commit()
             raise ApiError(403, "permission_denied", "You do not have permission to run this workflow.")
         return actor
 

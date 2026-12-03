@@ -237,6 +237,25 @@ describe('incident tickets', () => {
   })
 })
 
+describe('security audit', () => {
+  it('queries the authorized audit API for AI governance events', async () => {
+    const paths = vi.fn()
+    const request = async <T,>(path: string) => {
+      paths(path)
+      if (path.includes('category=ai')) {
+        return { items: [{ id: 'ai-event', action: 'ai_rate_limited', outcome: 'denied', actor_id: null,
+          target_id: null, request_id: 'test-request', created_at: '2026-12-03T06:30:00Z' }],
+        offset: 0, limit: 20, total: 1 } as T
+      }
+      return admin.request<T>(path)
+    }
+    renderApp('/security', appRoutes, { ...admin, request })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Event category' }), { target: { value: 'ai' } })
+    expect(await screen.findByText('ai rate limited', {}, { timeout: 5000 })).toBeTruthy()
+    expect(paths).toHaveBeenCalledWith('/audit-logs?limit=20&offset=0&category=ai')
+  })
+})
+
 describe('navigation interactions', () => {
   it('filters pages and opens a keyboard-selected result from Ctrl+K', async () => {
     renderApp()

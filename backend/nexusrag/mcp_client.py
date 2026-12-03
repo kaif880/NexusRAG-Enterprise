@@ -12,10 +12,11 @@ from time import perf_counter
 
 import anyio
 from mcp import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.stdio import StdioServerParameters
 from mcp.types import CallToolResult
 
 from nexusrag.errors import ApiError
+from nexusrag.mcp_transport import FRAME_LIMIT, bounded_stdio_client, frame_rejected
 from nexusrag.schemas.agents import AgentEvent
 from nexusrag.schemas.mcp import BINDING_ENV, MAX_RESULT_BYTES, TOOL_SCHEMAS, LocalBinding
 
@@ -44,6 +45,7 @@ def validate_catalog(catalog) -> None:
 class LocalMcpClient:
     binding: LocalBinding = field(repr=False)
     timeout: float = 30
+    frame_limit: int = FRAME_LIMIT
     on_event: Callable[[AgentEvent], None] | None = field(default=None, repr=False)
     _pending: dict[asyncio.Task, anyio.CancelScope] = field(default_factory=dict, init=False, repr=False, compare=False)
 
@@ -120,7 +122,7 @@ class LocalMcpClient:
             results = []
             with anyio.fail_after(self.timeout):
                 with open(os.devnull, "w", encoding="utf-8") as stderr:
-                    async with stdio_client(self.parameters(), errlog=stderr) as streams, ClientSession(*streams) as session:
+                    async with bounded_stdio_client(self.parameters(), stderr, frame_limit=self.frame_limit) as streams, ClientSession(*streams) as session:
                         await session.initialize()
                         validate_catalog(await session.list_tools())
                         for index, (tool_name, payload, output_model) in enumerate(invocations):
@@ -149,7 +151,10 @@ class LocalMcpClient:
         except ApiError as error:
             outcome = "denied" if error.status in {401, 403, 404} else "failed"
             raise
-        except Exception:
+        except Exception as error:
+            if frame_rejected(error):
+                outcome = "rejected"
+                raise ApiError(503, "mcp_frame_rejected", "The local tool returned an invalid frame.") from None
             raise ApiError(503, "mcp_unavailable", _ERRORS[503]) from None
         finally:
             _SLOTS.release()

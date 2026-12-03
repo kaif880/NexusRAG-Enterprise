@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, text, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only, raiseload
 
 from nexusrag.errors import ApiError
 from nexusrag.models.identity import Department, RefreshSession, Role, User, user_roles
@@ -18,8 +18,11 @@ def lock_admin_changes(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": ADMIN_GUARD})
 
 
-def load_user(db: Session, user_id: UUID, *, lock: bool = False) -> User | None:
+def load_user(db: Session, user_id: UUID, *, lock: bool = False, restricted: bool = False) -> User | None:
     statement = select(User).where(User.id == user_id).execution_options(populate_existing=True)
+    if restricted:
+        statement = statement.options(load_only(User.id, User.is_active, User.department_id, raiseload=True),
+                                      raiseload(User.department))
     return db.scalar(statement.with_for_update() if lock else statement)
 
 

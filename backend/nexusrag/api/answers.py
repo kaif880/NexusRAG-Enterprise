@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from nexusrag.api.dependencies import AuthSettings, Db, bearer, get_current_user, require_permission
+from nexusrag.api.dependencies import AuthSettings, Db, bearer, get_current_user, request_id, require_permission
 from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
 from nexusrag.models.identity import User
@@ -14,6 +14,7 @@ from nexusrag.repositories.embedding_queries import database_ready
 from nexusrag.schemas.answers import AnswerQuery, AnswerResponse
 from nexusrag.security.permissions import Permission, grant_permissions
 from nexusrag.services.answers import generate_answer
+from nexusrag.services.ai_governance import governed_request
 
 router = APIRouter(prefix="/answers", tags=["Grounded answers"])
 Read = Annotated[User, Depends(require_permission(Permission.DOCUMENT_READ))]
@@ -43,19 +44,20 @@ async def answer(
     body: Annotated[AnswerQuery, Depends(answer_body)], request: Request, settings: AuthSettings,
     db: Db, actor: Read, credentials: Credentials,
 ) -> AnswerResponse:
-    provider = request.app.state.answer_provider
-    if provider is None:
-        raise ApiError(503, "answer_provider_disabled", "Local answer generation is disabled.")
-    if not settings.embeddings_enabled or not await run_in_threadpool(database_ready, db):
-        raise ApiError(503, "embedding_index_unavailable", "The embedding index is unavailable.")
-
     def reauthorize() -> User:
         user = get_current_user(settings, db, credentials)
         if Permission.DOCUMENT_READ not in grant_permissions([role.code for role in user.roles]):
             raise ApiError(403, "permission_denied", "You do not have permission to read documents.")
         return user
 
-    return await while_connected(
-        request, lambda: generate_answer(db, actor, body, request.app.state.embedding_model, provider, reauthorize),
-        ApiError(499, "answer_cancelled", "Answer generation was cancelled."),
-    )
+    state = request.app.state
+    async with governed_request(state, actor.id, request_id(request), "answer"):
+        provider = state.ai_governance.wrap_provider(state.answer_provider)
+        if provider is None:
+            raise ApiError(503, "answer_provider_disabled", "Local answer generation is disabled.")
+        if not settings.embeddings_enabled or not await run_in_threadpool(database_ready, db):
+            raise ApiError(503, "embedding_index_unavailable", "The embedding index is unavailable.")
+        return await while_connected(
+            request, lambda: generate_answer(db, actor, body, state.embedding_model, provider, reauthorize),
+            ApiError(499, "answer_cancelled", "Answer generation was cancelled."),
+        )

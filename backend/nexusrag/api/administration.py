@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -74,5 +74,6 @@ def rename_department(
 
 
 @router.get("/audit-logs")
-def list_audit_events(db: Db, _actor: ReadAudit, limit: Limit = 20, offset: Offset = 0) -> Page[AuditView]:
-    return administration.list_audit_events(db, limit, offset)
+def list_audit_events(db: Db, _actor: ReadAudit, limit: Limit = 20, offset: Offset = 0,
+                      category: Literal["ai", "approvals"] | None = None) -> Page[AuditView]:
+    return administration.list_audit_events(db, limit, offset, category)

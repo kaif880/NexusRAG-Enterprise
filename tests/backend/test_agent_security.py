@@ -72,16 +72,17 @@ def assert_exited(pid_file):
         kernel.CloseHandle(handle)
 
 
-@pytest.mark.parametrize("mode", ["schema", "content", "oversize", "invalid-frame"])
+@pytest.mark.parametrize("mode", ["schema", "content", "oversize", "invalid-frame", "unterminated", "peer-request"])
 def test_malformed_peer_fails_closed_and_reaps_worker(mode, worker_factory, caplog):
     events = []
     worker, pid = worker_factory(mode, events.append)
     caplog.set_level(logging.DEBUG, logger="mcp.client.stdio")
     with pytest.raises(ApiError) as error:
         anyio.run(worker.call, "service_health", HealthArguments())
-    assert error.value.code == "mcp_unavailable"
+    frame_violation = mode in {"invalid-frame", "unterminated", "peer-request"}
+    assert error.value.code == ("mcp_frame_rejected" if frame_violation else "mcp_unavailable")
     assert "synthetic-private-frame-marker" not in error.value.message + caplog.text
-    assert events[0].outcome == "failed"
+    assert events[0].outcome == ("rejected" if frame_violation else "failed")
     assert_exited(pid)
     print(json.dumps({mode: events[0].duration_ms}))
 

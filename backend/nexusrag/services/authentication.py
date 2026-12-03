@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from nexusrag.config.settings import Settings
@@ -31,12 +31,13 @@ def unauthorized() -> ApiError:
     return ApiError(401, "authentication_required", "Authentication required.", {"WWW-Authenticate": "Bearer"})
 
 
-def user_for_session(db: Session, user_id: UUID, family_id: UUID) -> User:
-    user = load_user(db, user_id)
-    if user is None or not user.is_active or not db.scalar(select(exists().where(
+def user_for_session(db: Session, user_id: UUID, family_id: UUID, *, restricted: bool = False) -> User:
+    user = load_user(db, user_id, restricted=restricted)
+    active_session = select(RefreshSession.family_id).where(
         RefreshSession.family_id == family_id, RefreshSession.user_id == user_id,
         RefreshSession.revoked_at.is_(None), RefreshSession.expires_at > datetime.now(UTC),
-    ))):
+    ).exists()
+    if user is None or not user.is_active or not db.scalar(select(active_session)):
         raise unauthorized()
     return user
 

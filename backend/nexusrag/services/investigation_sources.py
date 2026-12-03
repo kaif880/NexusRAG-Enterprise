@@ -4,7 +4,7 @@ from nexusrag.schemas.embeddings import SemanticQuery
 from nexusrag.schemas.investigations import (
     DocumentEvidence, IncidentKnowledge, IncidentResolutions, InvestigationTicket, RelatedIncidents, ResolutionEvidence,
 )
-from nexusrag.services.answers import INJECTION_MARKERS
+from nexusrag.security.prompt_policy import has_prompt_injection
 from nexusrag.services.retrieval import ranked_search
 
 
@@ -37,9 +37,9 @@ def resolutions(db, actor, anchor, related_ids):
 
 
 def knowledge(db, actor, anchor):
-    if INJECTION_MARKERS.search(anchor.title):
+    if has_prompt_injection(anchor.title):
         return IncidentKnowledge(documents=[])
-    hits = ranked_search(db, actor.id, SemanticQuery(query=anchor.title, top_k=3))
+    hits = ranked_search(db, actor.id, SemanticQuery(query=anchor.title, top_k=3), reauthorize=lambda: actor)
     documents = []
     for hit in hits:
         if not hit.excerpt:

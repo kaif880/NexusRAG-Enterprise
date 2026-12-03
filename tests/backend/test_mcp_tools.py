@@ -1,18 +1,21 @@
 from dataclasses import replace
+import sys
 from uuid import uuid4
 
 import anyio
 from mcp import ClientSession
 from mcp.client.stdio import stdio_client
-from pydantic import SecretStr
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.orm import Session
 
 from nexusrag.errors import ApiError
 from nexusrag.mcp_client import LocalMcpClient
-from nexusrag.models.identity import AuditEvent
 from nexusrag.schemas.mcp import BINDING_ENV, HealthArguments, LocalBinding, TOOL_SCHEMAS
+from nexusrag.repositories.mcp_database import require_restricted_worker
 from nexusrag.security.credentials import read_access_token
+from nexusrag.services.authentication import user_for_session
 from test_document_ingestion import collection, document_app  # noqa: F401
 from test_embeddings import add
 from test_postgres_identity import migration, scratch_database  # noqa: F401
@@ -27,9 +30,17 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
                      "department", departments[1])
     user, family = read_access_token(ingestion.settings, engineer["Authorization"].split()[1])
     correlation = uuid4()
-    binding = LocalBinding(database_url=SecretStr(ingestion.database.engine.url.render_as_string(hide_password=False)),
+    binding = LocalBinding(database_url=ingestion.settings.mcp_database_url,
                            user_id=user, family_id=family, request_id=correlation, embeddings_enabled=False)
     worker = LocalMcpClient(binding)
+    engine = create_engine(ingestion.settings.worker_db_url(), hide_parameters=True)
+    try:
+        with engine.connect() as db:
+            require_restricted_worker(db)
+            with Session(db) as session:
+                assert user_for_session(session, user, family, restricted=True).roles
+    finally:
+        engine.dispose()
 
     async def exercise():
         with anyio.fail_after(30):
@@ -38,7 +49,10 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
                 catalog = await session.list_tools()
                 assert {tool.name for tool in catalog.tools} == set(TOOL_SCHEMAS)
                 health = await session.call_tool("service_health", {})
-                assert health.structured_content == {"status": "ready"}
+                assert health.structured_content["status"] == "ready"
+                expected = {"windows_job", "windows_parent_only"} if sys.platform == "win32" else {"posix_rlimit"}
+                assert health.structured_content["isolation"] in expected
+                print("MCP isolation:", health.structured_content["isolation"])
                 found = await session.call_tool("document_lookup", {"document_id": public.rsplit("/", 1)[-1]})
                 assert found.structured_content["title"] == "public.txt"
                 for args in ({"document_id": "not-a-uuid"}, {"document_id": public.rsplit("/", 1)[-1], "user_id": str(user)}):
@@ -66,9 +80,16 @@ def test_real_stdio_discovery_validation_authorization_timeout_and_exit(document
         assert failed.value.code == "mcp_unavailable"
 
     anyio.run(exercise)
-    with ingestion.database.sessions() as db:
-        outcomes = set(db.execute(select(AuditEvent.action, AuditEvent.outcome).where(
-            AuditEvent.request_id == correlation,
-        )).all())
-    assert ("mcp_document_lookup", "success") in outcomes
-    assert ("mcp_document_lookup", "denied") in outcomes
+    worker_engine = create_engine(ingestion.settings.worker_db_url(), hide_parameters=True)
+    try:
+        with worker_engine.connect() as db:
+            require_restricted_worker(db)
+        for query in ("SELECT password_hash FROM users", "SELECT token_hash FROM refresh_sessions",
+                      "SELECT id FROM action_proposals", "UPDATE incidents SET title='synthetic'", "DELETE FROM audit_events"):
+            with pytest.raises(ProgrammingError), worker_engine.begin() as db:
+                db.execute(text("SET TRANSACTION READ WRITE"))
+                db.execute(text(query))
+    finally:
+        worker_engine.dispose()
+    with ingestion.database.engine.connect() as db, pytest.raises(ValueError, match="excessive privileges"):
+        require_restricted_worker(db)

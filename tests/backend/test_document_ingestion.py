@@ -3,11 +3,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
+from psycopg import sql
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 from sqlalchemy import inspect, select
@@ -20,6 +22,7 @@ from nexusrag.ingestion.worker import Worker
 from nexusrag.main import create_app
 from nexusrag.models.documents import DocumentChunk, DocumentVersion, IngestionJob
 from nexusrag.models.identity import AuditEvent, Department
+from nexusrag.repositories.mcp_database import provision_worker
 from nexusrag.schemas.identity import UserCreate
 from nexusrag.security.permissions import RoleCode
 from nexusrag.services.identity import create_user
@@ -139,18 +142,30 @@ def document_app(scratch_database):
             members[email] = user.id
         db.commit()
         departments = one.id, two.id
-    with TemporaryDirectory(prefix="documents-test-", dir=WORKSPACE / ".local") as directory:
-        settings = Settings(
-            _env_file=None, database_url=scratch_database.engine.url.render_as_string(hide_password=False),
-            jwt_secret=token_urlsafe(48), cors_origins=[ORIGIN], environment="development",
-            document_storage_dir=Path(directory), document_max_bytes=64 * 1024, document_batch_limit=5,
-        )
-        with TestClient(create_app(settings)) as client:
-            admin = bearer(login(client, "admin-docs@example.com", password))
-            engineer = bearer(login(client, "engineer-docs@example.com", password))
-            finance = bearer(login(client, "finance-docs@example.com", password))
-            reader = bearer(login(client, "engineer-reader@example.com", password))
-            yield client, Worker(scratch_database, settings), admin, engineer, finance, reader, departments, members
+    username, worker_password = f"nexusrag_mcp_test_{uuid4().hex}", token_urlsafe(28)
+    with scratch_database.engine.begin() as db:
+        provision_worker(db, username, worker_password)
+    worker_url = scratch_database.engine.url.set(username=username, password=worker_password)
+    try:
+        with TemporaryDirectory(prefix="documents-test-", dir=WORKSPACE / ".local") as directory:
+            settings = Settings(
+                _env_file=None, database_url=scratch_database.engine.url.render_as_string(hide_password=False),
+                mcp_database_url=worker_url.render_as_string(hide_password=False),
+                jwt_secret=token_urlsafe(48), cors_origins=[ORIGIN], environment="development",
+                document_storage_dir=Path(directory), document_max_bytes=64 * 1024, document_batch_limit=5,
+            )
+            with TestClient(create_app(settings)) as client:
+                admin = bearer(login(client, "admin-docs@example.com", password))
+                engineer = bearer(login(client, "engineer-docs@example.com", password))
+                finance = bearer(login(client, "finance-docs@example.com", password))
+                reader = bearer(login(client, "engineer-reader@example.com", password))
+                yield client, Worker(scratch_database, settings), admin, engineer, finance, reader, departments, members
+    finally:
+        with scratch_database.engine.begin() as db:
+            raw = db.connection.driver_connection
+            identifier = sql.Identifier(username)
+            raw.execute(sql.SQL("DROP OWNED BY {}").format(identifier))
+            raw.execute(sql.SQL("DROP ROLE {}").format(identifier))
 
 
 def collection(client, headers, visibility="organization", department=None):

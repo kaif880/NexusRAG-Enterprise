@@ -9,7 +9,7 @@ from nexusrag.schemas.investigations import (
     EvidenceReference, IncidentReference, InvestigationHypothesis, InvestigationPlan, InvestigationReport,
 )
 from nexusrag.services import investigation_sources as sources
-from nexusrag.services.answers import INJECTION_MARKERS
+from nexusrag.security.prompt_policy import has_prompt_injection
 from nexusrag.services.resolution_recommendations import eligible_resolutions, recommendations
 
 if TYPE_CHECKING:
@@ -53,12 +53,12 @@ async def investigate(tools: "AgentTools", client: "LocalMcpClient", incident_id
     evidence = [
         EvidenceReference(id=index, source=item)
         for index, item in enumerate((*history.resolutions, *knowledge.documents), start=1)
-        if len(item.excerpt.strip()) >= 12 and not INJECTION_MARKERS.search(item.excerpt)
+        if len(item.excerpt.strip()) >= 12 and not has_prompt_injection(item.excerpt)
     ]
     scope = {item.id: item.source.excerpt[:210] for item in evidence}
     report = InvestigationReport(status="insufficient_evidence", incident=target,
                                  related_incidents=similar.incidents, evidence=evidence, hypotheses=[])
-    if not scope or INJECTION_MARKERS.search(target.title + "\n" + target.description):
+    if not scope or has_prompt_injection(target.title + "\n" + target.description):
         return report
     if tools.provider is None:
         report.status = "analysis_unavailable"

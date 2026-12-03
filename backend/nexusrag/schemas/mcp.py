@@ -44,6 +44,7 @@ class DocumentLookup(Input):
 
 class ToolHealth(Input):
     status: Literal["ready"]
+    isolation: Literal["windows_job", "windows_parent_only", "posix_rlimit"] | None = None
 
 
 class LocalBinding(Input):
@@ -52,6 +53,9 @@ class LocalBinding(Input):
     family_id: UUID
     request_id: UUID
     embeddings_enabled: bool
+    cpu_seconds: int = Field(default=90, ge=15, le=180)
+    memory_mib: int = Field(default=768, ge=256, le=1536)
+    frame_bytes: int = Field(default=65536, ge=8192, le=65536)
 
 
 TOOL_SCHEMAS = {

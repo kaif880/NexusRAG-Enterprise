@@ -8,13 +8,20 @@ import type { Page } from './useResource'
 
 export function AuditPage() {
   const [offset, setOffset] = useState(0)
-  const audit = useResource<Page<AuditEvent>>('/audit-logs?limit=20&offset=' + offset)
+  const [category, setCategory] = useState('')
+  const audit = useResource<Page<AuditEvent>>('/audit-logs?limit=20&offset=' + offset + (category ? '&category=' + category : ''))
   return <>
-    <PageHeading title="Security & Audit" description="Review recorded authentication, access, and administrator events." />
+    <PageHeading title="Security & Audit" description="Review authentication, access, approvals, and AI governance events." />
     <section className="panel management-card" aria-labelledby="audit-heading">
       <div className="panel-heading audit-heading">
         <h2 id="audit-heading">Audit log</h2>
         <button className="button button--secondary" type="button" onClick={audit.reload}>Refresh</button>
+      </div>
+      <div className="identity-form">
+        <label>Event category<select value={category} onChange={event => { setCategory(event.target.value); setOffset(0) }}>
+          <option value="">All events</option><option value="ai">AI governance and tools</option>
+          <option value="approvals">Approvals</option>
+        </select></label>
       </div>
       {!audit.data ? <ResourceStatus error={audit.error} retry={audit.reload} /> : <>
         {audit.data.items.length ? <DataTable title="Security events" columns={['Time', 'Action', 'Outcome', 'Actor', 'Target', 'Request ID']}>

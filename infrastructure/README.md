@@ -1,5 +1,11 @@
 # Infrastructure
 
+## Provision the MCP login
+
+Use a fresh login name and a generated password. Configure `NEXUSRAG_MCP_DATABASE_URL` in protected local configuration with the same numeric-loopback host, port, and database as `NEXUSRAG_DATABASE_URL`. Set `NEXUSRAG_MCP_PROVISION_URL` temporarily through a protected environment. The provisioning connection needs role creation and grant privileges on that database. From the workspace root, run `.\.venv\Scripts\python.exe -B scripts/provision-mcp-worker.py` and remove the provisioning variable afterward.
+
+The script adds only a distinct PostgreSQL login and scoped grants. An existing login is kept intact. The API uses the configured login on its next start. See the sample environment file for the MCP budgets and AI policy settings. [Worker permissions and isolation](../docs/SECURITY.md#phase-8b-ai-security-and-governance)
+
 The development stack uses PostgreSQL 17 via `compose.yaml`, FastAPI on `127.0.0.1:8000`, and Vite on `127.0.0.1:5173`. Compose binds the database port to loopback and keeps data in a named volume. The official image provides pgvector for the Phase 4 migration.
 
 ## Preserve an existing development database

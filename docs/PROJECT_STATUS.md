@@ -1,8 +1,18 @@
 # Project status
 
-**Phase 8A human approvals on Windows · 3 December 2026**
+**Phase 8B AI security and governance on Windows · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 8B AI security and governance
+
+Started from `5cc8c54`. The fixed local MCP peer now has byte limits before JSON parsing in both directions, server-side validation of returned evidence, a restricted environment, and a separate read-only PostgreSQL login. The API provides per-user and per-process request budgets, a prompt-size budget, and generation and investigation policy switches. Security & Audit can filter persisted AI, MCP, and approval events using the existing administrator permission. Common obfuscated instruction and tool-call markers are screened before generation.
+
+The Windows backend runs passed **38 tests** across real MCP, investigation, governance, malicious peers, worker cleanup, and PostgreSQL approval regressions. The investigation returned two verified sources in **12.71 s** using a deterministic completion. A separate authenticated retrieval and authorization test used the cached MiniLM model through real MCP and a deterministic answer provider. The approval checks covered separation of duties, immutable parameters, replay and concurrent execution, expiry, evidence revocation, and rollback on audit failure. All **34 frontend route tests** passed, along with lint, typecheck, and the production build. The running development services passed the HTTP and CORS smoke check.
+
+Provisioned and verified the restricted login on local development port 55433 at revision `20261203_0007`. Its credential was added to ignored local configuration. The new worker configuration takes effect at the next API start.
+
+The Windows tool reported the nested Job Object active. The process still shares the API's OS identity, and the restricted login still has raw read access to retrieval tables across departments. Filesystem and network sandboxing, Linux and hosted CI verification, and real LLM adversarial evaluation remain open. [Security boundaries](SECURITY.md#phase-8b-ai-security-and-governance) · [Worker configuration](../infrastructure/README.md#provision-the-mcp-login)
 
 ## Phase 8A human approvals
 
@@ -14,7 +24,7 @@ A separate fault-injection test verified that an audit-write failure leaves the 
 
 Port 55433 advanced through `20261203_0006` to `20261203_0007`. The previous protected archives and new pre-migration custom backups were checked before application. The resulting approval tables, partial intent index, and pgvector installation were verified.
 
-The MCP tool catalog remains read-only. The approval path validates signed artifacts against current records without calling the worker. Same-OS-user isolation, independently restricted MCP database credentials, and a pre-parse stdio frame limit remain open, along with Linux and hosted CI verification. [Approval security](SECURITY.md#phase-8a-write-boundary)
+The MCP tool catalog remains read-only. The approval path validates signed artifacts against current records without calling the worker. Phase 8B separately hardened the local worker boundary. [Approval security](SECURITY.md#phase-8a-write-boundary)
 
 ## Phase 7C evidence-backed resolution recommendations
 

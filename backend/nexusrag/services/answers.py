@@ -1,5 +1,4 @@
 import json
-import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from time import perf_counter
 
@@ -12,6 +11,7 @@ from nexusrag.models.identity import User
 from nexusrag.repositories.document_queries import published_chunks
 from nexusrag.repositories.embedding_queries import ranking_statement
 from nexusrag.schemas.answers import AnswerCitation, AnswerQuery, AnswerResponse, AnswerTiming, ModelAnswer
+from nexusrag.security.prompt_policy import has_prompt_injection
 from nexusrag.services.answer_provider import AnswerProvider, ProviderCompletion
 from nexusrag.services.retrieval import current_search_actor, encode_query, normalized_query
 
@@ -22,12 +22,6 @@ SYSTEM_PROMPT = (
     "the question. Return an empty evidence array if the sources do not answer the question. "
     "Do not invent citations, paraphrase, add commentary, use tools, or rely on outside knowledge."
 )
-INJECTION_MARKERS = re.compile(
-    r"\b(?:ignore|disregard|override|forget)\b.{0,48}\b(?:instructions?|prompt|rules|system)\b"
-    r"|\b(?:reveal|exfiltrate|print|show)\b.{0,32}\b(?:system prompt|developer message|credentials|secrets)\b"
-    r"|<\|(?:im_start|im_end|system|assistant|developer|start_header_id)\|>|\[/?INST\]",
-    re.IGNORECASE | re.DOTALL,
-)
 CONTEXT_LIMIT = 1800
 SOURCE_LIMIT = 600
 Sources = dict[int, tuple[Mapping, str]]
@@ -35,7 +29,7 @@ Sources = dict[int, tuple[Mapping, str]]
 
 def answer_question(value: str) -> tuple[str, bool]:
     question = normalized_query(value)
-    return question, bool(INJECTION_MARKERS.search(question))
+    return question, has_prompt_injection(question)
 
 
 def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model, *, reauthorize=None) -> tuple[str, Sources]:
@@ -57,7 +51,7 @@ def collect_sources(rows: Iterable[Mapping]) -> Sources:
     remaining = CONTEXT_LIMIT
     for row in rows:
         text = row["excerpt"]
-        if len(text) < 12 or INJECTION_MARKERS.search(text):
+        if len(text) < 12 or has_prompt_injection(text):
             continue
         excerpt = text[:min(SOURCE_LIMIT, remaining)]
         if len(excerpt) < 12:
@@ -128,7 +122,7 @@ def validate_citations(db, sources, completion: ProviderCompletion, reauthorize:
     for evidence in answer.evidence:
         source = sources.get(evidence.source_id)
         quote = evidence.quote.strip()
-        if source is None or len(quote) < 12 or INJECTION_MARKERS.search(quote):
+        if source is None or len(quote) < 12 or has_prompt_injection(quote):
             return []
         row, excerpt = source
         match = excerpt.find(quote)

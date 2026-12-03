@@ -1,10 +1,20 @@
 # Security
 
+## Phase 8B AI security and governance
+
+The local MCP transport bounds both directions before JSON parsing. It reads in fixed blocks, caps frame length and total incoming session bytes, rejects invalid or incomplete frames, and accepts only JSON-RPC replies from the fixed worker. Worker output is independently validated against authorized database records before use. The inherited environment is restricted, and the API records sanitized transport outcomes using its own database connection.
+
+The worker requires a separate PostgreSQL login. Its allowed identity columns exclude password and refresh-token hashes, it cannot read approval or audit records, and it has no application write grants. Startup rejects elevated roles, role memberships, unexpected data grants, and executable security-definer functions in the application schema. The role still reads raw retrieval tables across departments, so a compromised worker could read rows outside the application's scope. PostgreSQL public temporary-object privileges may still apply.
+
+Windows uses SDK Job Object cleanup and attempts a nested job for memory, CPU, and process-count limits. POSIX uses a separate process group and resource limits for CPU, address space, file size, file descriptors, and core dumps. These controls share the API's OS identity and are not a filesystem or network sandbox. Windows can fall back to parent-only cleanup on hosts that disallow nested jobs. Linux behavior and hosted CI require verification.
+
+AI admission limits requests per authenticated user and concurrent requests per API process. The model prompt bytes, transport, worker, provider, and graph have separate budgets. The Security & Audit interface filters real AI governance, MCP, and approval events for authorized administrators. Canonicalized injection detection covers selected Unicode obfuscation, HTML entities, role delimiters, and tool-call markers. It is heuristic, while authorization and citation checks remain independent of model output.
+
 ## Phase 8A write boundary
 
 The approval service uses direct scoped database reads and never invokes the model or MCP while reviewing or executing. The parent API alone signs proposal receipts after investigation evidence is independently verified. The signing keys for bearer credentials, proposal receipts, and decision seals have separate purposes. The browser submits a receipt without supplying editable action parameters. The approval migration guards immutable stored fields and valid transitions. Only the same distinct reviewer who approved a proposal can record its plan, and current scope and permissions are checked again.
 
-The MCP catalog and agent stay read-only. MCP output cannot authorize a write or supply a decision seal. The remaining same-OS-user trust boundary, shared database credentials, and SDK buffering before frame validation still matter for worker compromise or denial of service. OS isolation and independently restricted worker database credentials remain open.
+The MCP catalog and agent stay read-only. MCP output cannot authorize a write or supply a decision seal. The worker boundaries and remaining host and database trust are documented under Phase 8B above.
 
 ## Phase 7C recommendation validation
 

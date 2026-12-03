@@ -33,6 +33,7 @@ from nexusrag.schemas.errors import ErrorResponse
 from nexusrag.security.credentials import dummy_hash
 from nexusrag.security.rate_limit import LoginLimiter
 from nexusrag.services.answer_provider import OllamaAnswerProvider
+from nexusrag.services.ai_governance import AiGovernance
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_limiter = LoginLimiter()
     app.state.embedding_model = EmbeddingModel(settings)
     app.state.answer_provider = OllamaAnswerProvider(settings) if settings.answer_provider == "ollama" else None
+    app.state.ai_governance = AiGovernance(settings)
     app.include_router(health_router)
     app.include_router(readiness_router)
     app.include_router(auth_router, prefix="/api/v1")

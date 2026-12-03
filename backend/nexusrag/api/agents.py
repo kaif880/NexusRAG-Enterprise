@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import SecretStr, ValidationError
 from starlette.requests import ClientDisconnect
 
-from nexusrag.api.dependencies import AuthSettings, Credentials, get_current_user, request_id
+from nexusrag.api.dependencies import AuthSettings, Credentials, CurrentUser, get_current_user, request_id
 from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
 from nexusrag.mcp_client import LocalMcpClient
@@ -14,6 +14,7 @@ from nexusrag.schemas.mcp import LocalBinding
 from nexusrag.security.credentials import read_access_token
 from nexusrag.services.agent_tools import AgentTools
 from nexusrag.services.approval_evidence import attach_receipts
+from nexusrag.services.ai_governance import audit_ai, governed_request
 from nexusrag.services.agents import run_agent
 from nexusrag.services.authentication import unauthorized
 
@@ -45,7 +46,7 @@ async def agent_body(request: Request, credentials: Credentials) -> AgentRequest
 @router.post("/run", openapi_extra=AGENT_BODY)
 async def run(
     body: Annotated[AgentRequest, Depends(agent_body)], request: Request, settings: AuthSettings,
-    credentials: Credentials,
+    credentials: Credentials, actor: CurrentUser,
 ) -> AgentResponse:
     state = request.app.state
     database = state.database
@@ -56,27 +57,38 @@ async def run(
         raise unauthorized()
     user_id, family_id = principal
     correlation = request_id(request)
-    url = database.engine.url
-    if url.host not in {"127.0.0.1", "::1"} or url.query:
-        raise ApiError(503, "mcp_database_unavailable", "The local tool requires a loopback database.")
     mcp_events: list[AgentEvent] = []
-    binding = LocalBinding(
-        database_url=SecretStr(url.render_as_string(hide_password=False)),
-        user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
-    )
-    # An investigation shares one worker across four reads. Leave the single-call
-    # deadline and the graph's overall deadline in place.
-    async with LocalMcpClient(binding, timeout=45 if body.action == "investigate" else 30,
-                              on_event=mcp_events.append) as mcp:
-        tools = AgentTools(
-            database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
-            request_id=correlation, model=state.embedding_model, provider=state.answer_provider,
-            embeddings_enabled=settings.embeddings_enabled, mcp=mcp,
+    async with governed_request(state, actor.id, correlation, body.action):
+        url = settings.worker_db_url()
+        if url is None:
+            raise ApiError(503, "mcp_database_unavailable", "A restricted MCP database login is required.")
+        binding = LocalBinding(
+            database_url=SecretStr(url.render_as_string(hide_password=False)),
+            user_id=user_id, family_id=family_id, request_id=correlation, embeddings_enabled=settings.embeddings_enabled,
+            cpu_seconds=settings.mcp_cpu_seconds,
+            memory_mib=settings.mcp_memory_mib,
+            frame_bytes=settings.mcp_frame_bytes,
         )
-        response = await while_connected(
-            request, lambda: run_agent(body, tools, settings.agent_timeout_seconds, mcp_events=mcp_events),
-            ApiError(499, "agent_cancelled", "The agent request was cancelled."),
-        )
+        try:
+            async with LocalMcpClient(binding, timeout=45 if body.action == "investigate" else 30,
+                                      frame_limit=settings.mcp_frame_bytes, on_event=mcp_events.append) as mcp:
+                tools = AgentTools(
+                    database=database, authenticate=lambda db: get_current_user(settings, db, credentials),
+                    request_id=correlation, model=state.embedding_model,
+                    provider=state.ai_governance.wrap_provider(state.answer_provider),
+                    embeddings_enabled=settings.embeddings_enabled, mcp=mcp,
+                )
+                response = await while_connected(
+                    request, lambda: run_agent(body, tools, settings.agent_timeout_seconds, mcp_events=mcp_events),
+                    ApiError(499, "agent_cancelled", "The agent request was cancelled."),
+                )
+        finally:
+            if mcp_events:
+                outcomes = {"succeeded": "success", "denied": "denied", "rejected": "denied"}
+                await audit_ai(database, user_id, correlation, [
+                    ("ai_mcp_frame_rejected" if event.outcome == "rejected" else f"mcp_{event.tool}",
+                     outcomes.get(event.outcome, "failure")) for event in mcp_events
+                ])
     if response.result.action == "investigate":
         attach_receipts(settings, user_id, response.result.data)
     return response

@@ -52,7 +52,7 @@ class AgentEvent(Input):
         "retrieve", "answer", "investigate", "knowledge_search", "document_lookup", "service_health",
         "incident_details", "similar_incidents", "resolution_history", "incident_knowledge",
     ]
-    outcome: Literal["succeeded", "failed", "denied", "timed_out", "cancelled"]
+    outcome: Literal["succeeded", "failed", "denied", "timed_out", "cancelled", "rejected"]
     duration_ms: float
 
 

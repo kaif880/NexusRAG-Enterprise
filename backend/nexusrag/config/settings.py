@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     expose_docs: bool = True
     environment: Literal["development", "production"] = "development"
     database_url: SecretStr | None = None
+    mcp_database_url: SecretStr | None = None
     jwt_secret: SecretStr | None = None
     access_ttl_seconds: int = Field(default=300, ge=1, le=900)
     session_ttl_seconds: int = Field(default=604800, ge=60, le=2592000)
@@ -49,6 +50,14 @@ class Settings(BaseSettings):
     answer_context_tokens: int = Field(default=2048, ge=1024, le=4096)
     answer_keep_alive_seconds: int = Field(default=0, ge=0, le=60)
     agent_timeout_seconds: int = Field(default=185, ge=1, le=200)
+    ai_requests_per_minute: int = Field(default=20, ge=1, le=120)
+    ai_concurrent_requests: int = Field(default=2, ge=1, le=4)
+    ai_max_prompt_bytes: int = Field(default=16000, ge=1000, le=32000)
+    ai_generation_enabled: bool = True
+    ai_investigations_enabled: bool = True
+    mcp_frame_bytes: int = Field(default=65536, ge=8192, le=65536)
+    mcp_cpu_seconds: int = Field(default=90, ge=15, le=180)
+    mcp_memory_mib: int = Field(default=768, ge=256, le=1536)
 
     @field_validator("answer_ollama_origin")
     @classmethod
@@ -79,6 +88,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_services(self) -> "Settings":
         self.db_url()
+        self.worker_db_url()
         if self.answer_provider == "ollama" and (
             not self.answer_model or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,99}", self.answer_model)
             or "cloud" in self.answer_model.lower()
@@ -114,6 +124,24 @@ class Settings(BaseSettings):
         if url.drivername != "postgresql+psycopg" or not url.database or not url.host:
             raise ValueError("Use postgresql+psycopg with a database name and host.")
         return url
+
+    def worker_db_url(self) -> URL | None:
+        if self.mcp_database_url is None:
+            return None
+        try:
+            worker = make_url(self.mcp_database_url.get_secret_value())
+        except (ArgumentError, ValueError):
+            raise ValueError("Configure a separate loopback PostgreSQL MCP login.") from None
+        primary = self.db_url()
+        if (
+            primary is None or worker.drivername != "postgresql+psycopg"
+            or worker.host not in {"127.0.0.1", "::1"} or worker.query or not worker.username or not worker.password
+            or worker.username == primary.username
+            or (worker.host, worker.port or 5432, worker.database)
+            != (primary.host, primary.port or 5432, primary.database)
+        ):
+            raise ValueError("Configure a separate loopback PostgreSQL MCP login for the same database.")
+        return worker
 
     @property
     def auth_enabled(self) -> bool:
