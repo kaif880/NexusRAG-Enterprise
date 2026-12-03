@@ -8,6 +8,7 @@ from nexusrag.schemas.identity import Input
 from nexusrag.schemas.incidents import Kind, Priority, Severity, Status
 
 Cause = Literal["connectivity", "access", "configuration", "service_availability", "capacity", "dependency"]
+ResolutionAction = Literal["refresh_client_session", "restore_approved_configuration", "restore_known_good_release"]
 
 
 class IncidentReference(Input):
@@ -72,8 +73,27 @@ class ProposedCause(Input):
     quote: str = Field(min_length=12, max_length=160)
 
 
+class ProposedResolution(Input):
+    action: ResolutionAction
+    evidence_id: int = Field(ge=1, le=7, strict=True)
+    quote: str = Field(min_length=12, max_length=160)
+
+
 class InvestigationPlan(Input):
     hypotheses: list[ProposedCause] = Field(max_length=2)
+    recommendations: list[ProposedResolution] = Field(default_factory=list, max_length=2)
+
+
+class ResolutionRecommendation(ProposedResolution):
+    state: Literal["proposed"] = "proposed"
+    incident_id: UUID
+    incident_version: int
+    priority: int = Field(ge=1, le=2)
+    risk: Literal["low", "moderate", "high"]
+    step: str
+    prerequisites: tuple[str, ...]
+    verification: tuple[str, ...]
+    rollback: str | None
 
 
 class InvestigationHypothesis(ProposedCause):
@@ -86,3 +106,4 @@ class InvestigationReport(Input):
     related_incidents: list[InvestigationTicket]
     evidence: list[EvidenceReference]
     hypotheses: list[InvestigationHypothesis]
+    recommendations: list[ResolutionRecommendation] = Field(default_factory=list, max_length=2)

@@ -1,5 +1,9 @@
 # Security
 
+## Phase 7C recommendation validation
+
+Resolution proposals require an exact catalog directive and source ID from the currently authorized published material supplied to the model. The response schema rejects unknown actions, command fields, and attempts to override server-controlled proposal fields. The server interprets catalog directives as evidence for review and assigns baseline risk and safeguards. A reviewer still needs to confirm the recommendation applies to the affected system. The existing scope and freshness checks apply before and after generation.
+
 ## Phase 7B investigation security
 
 Investigations require IT workspace, document-read, and incident-read permissions from the current session. Each incident tool rechecks the target's department before reading related tickets or resolution history. Published knowledge search applies document and collection scope. The API independently compares typed MCP results with current scoped records before provider use and checks them again after provider output.

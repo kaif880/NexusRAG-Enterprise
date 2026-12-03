@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 7C proposal boundary
+
+Use typed, proposal-only catalog actions. Accept exact directives from authorized published knowledge and require a matching cited hypothesis. Historical resolutions may support a hypothesis. The model selects from eligible actions using the existing generation call, and the service supplies the steps and risk. The response is a review artifact with an incident ID and version. Human approval and execution remain outside this phase.
+
 ## Phase 7B evidence-based investigation
 
 Route investigations by a selected incident ID. Run four fixed read tools in one request-owned MCP worker under the shared deadline. Use same-department resolved tickets and published keyword search to collect evidence without loading MiniLM for this workflow. The API independently re-runs the scoped source queries before using the tool output and again after generation.

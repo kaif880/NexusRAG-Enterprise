@@ -172,9 +172,18 @@ describe('incident tickets', () => {
         return { result: { action: 'investigate', data: {
           status: 'hypotheses_available', incident: ticket, related_incidents: [],
           evidence: [{ id: 1, source: { kind: 'resolution', incident_id: related, ticket_id: 'INC-000002',
-            title: 'Previous gateway issue', excerpt: '<script>Recorded link fault</script>' } }],
+            title: 'Previous gateway issue', excerpt: '<script>Recorded link fault</script>' } },
+          { id: 2, source: { kind: 'document', document_id: 'document', version_id: 'version',
+            chunk_id: 'chunk', title: 'Gateway runbook', excerpt: 'Resolution action: restore_approved_configuration',
+            start_offset: 0, end_offset: 49, source: { locations: [{ line: 1 }] } } }],
           hypotheses: [{ category: 'connectivity', evidence_id: 1, quote: 'Recorded link fault',
             diagnostic_step: 'Review existing network-health records.' }],
+          recommendations: calls.mock.calls.length === 1 ? [{
+            action: 'restore_approved_configuration', priority: 1, risk: 'moderate',
+            step: 'Restore the approved baseline.', prerequisites: ['Confirm drift.'],
+            verification: ['Confirm the symptom cleared.'], rollback: 'Restore the captured baseline.',
+            evidence_id: 2, quote: 'Resolution action: restore_approved_configuration',
+          }] : [],
         } } } as T
       }
       if (path.endsWith('/' + id)) return ticket as T
@@ -189,6 +198,15 @@ describe('incident tickets', () => {
     expect(screen.getByRole('link', { name: 'INC-000002 · Previous gateway issue' }).getAttribute('href'))
       .toBe('/incidents?ticket=' + related)
     expect(calls).toHaveBeenCalledWith({ action: 'investigate', incident_id: id })
+    expect(screen.getByRole('heading', { name: 'Proposed resolution actions' })).toBeTruthy()
+    expect(screen.getByText('Priority 1 · Moderate risk')).toBeTruthy()
+    expect(screen.getByText('Confirm drift.')).toBeTruthy()
+    expect(screen.getByText('Confirm the symptom cleared.')).toBeTruthy()
+    expect(screen.getByText(/Restore the captured baseline/)).toBeTruthy()
+    const evidenceLink = screen.getByRole('link', { name: 'Supporting evidence 2' })
+    expect(document.getElementById(evidenceLink.getAttribute('href')!.slice(1))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Investigate incident' }))
+    expect(await screen.findByText('The available evidence does not support a resolution recommendation.')).toBeTruthy()
   })
 })
 

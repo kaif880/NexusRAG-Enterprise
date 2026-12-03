@@ -19,6 +19,11 @@ type Report = {
   related_incidents: ReportTicket[]
   evidence: Evidence[]
   hypotheses: Array<{ category: keyof typeof categories; evidence_id: number; quote: string; diagnostic_step: string }>
+  recommendations: Array<{
+    action: string; priority: number; risk: 'low' | 'moderate' | 'high'; step: string
+    prerequisites: string[]; verification: string[]; rollback: string | null
+    evidence_id: number; quote: string
+  }>
 }
 type State = { kind: 'idle' | 'pending' | 'cancelled' } |
   { kind: 'error'; message: string } | { kind: 'complete'; report: Report }
@@ -27,6 +32,7 @@ const categories = {
   connectivity: 'Connectivity', access: 'Identity or access', configuration: 'Configuration',
   service_availability: 'Service availability', capacity: 'Capacity', dependency: 'Dependency',
 }
+const risks = { low: 'Low', moderate: 'Moderate', high: 'High' }
 const incidentLink = (id: string) => '/incidents?' + new URLSearchParams({ ticket: id })
 
 export function InvestigationPanel({ incidentId }: { incidentId: string }) {
@@ -79,6 +85,7 @@ export function InvestigationPanel({ incidentId }: { incidentId: string }) {
 }
 
 function InvestigationReport({ data }: { data: Report }) {
+  const evidenceAnchor = (id: number) => `investigation-${data.incident.id}-evidence-${id}`
   return <div className="ticket-report">
     <h4>Verified ticket summary</h4>
     <p>{data.incident.ticket_id} · {statuses[data.incident.status]} · {severities[data.incident.severity]} severity · {priorities[data.incident.priority]}</p>
@@ -94,9 +101,24 @@ function InvestigationReport({ data }: { data: Report }) {
         <p>Suggested diagnostic step · {item.diagnostic_step}</p>
       </li>)}</ul>
     </>}
+    <h4>Proposed resolution actions</h4>
+    {data.recommendations.length ? <>
+      <p>Review each proposal before making a change.</p>
+      <ol>{data.recommendations.map((item) => <li key={item.action}>
+        <strong>Priority {item.priority} · {risks[item.risk]} risk</strong>
+        <p>{item.step}</p>
+        <p><a href={'#' + evidenceAnchor(item.evidence_id)}>Supporting evidence {item.evidence_id}</a> · “{item.quote}”</p>
+        <p><strong>Prerequisites</strong></p>
+        <ul>{item.prerequisites.map(text => <li key={text}>{text}</li>)}</ul>
+        <p><strong>Verification</strong></p>
+        <ul>{item.verification.map(text => <li key={text}>{text}</li>)}</ul>
+        {item.rollback && <p><strong>Rollback</strong> · {item.rollback}</p>}
+      </li>)}</ol>
+    </> : <p>{data.status === 'analysis_unavailable' ? 'Local analysis is required to assess possible actions.'
+      : 'The available evidence does not support a resolution recommendation.'}</p>}
     {data.evidence.length > 0 && <>
       <h4>Supporting evidence</h4>
-      <ul>{data.evidence.map(({ id, source }) => <li key={id}>
+      <ul>{data.evidence.map(({ id, source }) => <li key={id} id={evidenceAnchor(id)}>
         <strong>Evidence {id}</strong>
         {source.kind === 'document' ? <SourceCitations citations={[source]} /> :
           <p><Link to={incidentLink(source.incident_id)}>{source.ticket_id} · {source.title}</Link> · recorded resolution</p>}

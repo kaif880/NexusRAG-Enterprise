@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 7C resolution recommendations
+
+The existing investigation request returns prioritized resolution proposals alongside the ticket record, source evidence, and hypotheses. The API computes eligible proposals from exact `Resolution action: <action>` lines in authorized published knowledge excerpts. Supported identifiers are `refresh_client_session`, `restore_approved_configuration`, and `restore_known_good_release`. Runbook authors add a directive on its own line with the relevant applicability context nearby.
+
+The investigation reuses one generation to select from eligible proposals. The service accepts a selection only when its action, citation, and exact quote match an eligible directive and its category has a cited hypothesis. It rechecks current ticket and document access and content before returning proposals. The server supplies prerequisites, baseline risk, verification, and rollback guidance where applicable. Lower baseline risk comes first. Each proposal carries the incident ID and version for future review.
+
 ## Phase 7B read-only investigation
 
 The Incidents page calls `POST /api/v1/agents/run` with action `investigate` and the selected incident ID. The two-step graph issues one MCP batch with incident details, up to three related resolved tickets, recent resolution history, and up to three published knowledge excerpts. The batch has a 45-second transport deadline, including worker startup, within the existing graph deadline. Each worker call retains its 25-second limit. Similarity and knowledge retrieval use PostgreSQL keywords. Related tickets stay within the selected incident's department even for administrators.

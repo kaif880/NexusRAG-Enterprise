@@ -1,8 +1,16 @@
 # Project status
 
-**Phase 7B read-only incident investigation on Windows · 3 December 2026**
+**Phase 7C evidence-backed resolution recommendations on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 7C evidence-backed resolution recommendations
+
+Started from `de8db72`. The existing investigation report shows proposed actions separately from verified records and hypotheses. Proposals identify their source and carry priority, baseline risk, prerequisites, verification steps, and rollback guidance where applicable. The workflow reuses one generation and abstains unless the selection matches an exact directive in currently authorized published evidence and has a cited hypothesis. The response carries the ticket ID and version for future human review.
+
+The focused Windows backend run passed **16 tests**, covering a grounded proposal through real MCP, no evidence, forged citations and quotes, unknown actions and command overrides, permission changes during generation, and existing graph behavior. The database-backed test also verified no ticket version change. The **32 frontend route tests** covered proposal rendering and abstention. Investigation synthesis used a deterministic provider.
+
+The current catalog covers three manual action types and requires explicit runbook directives. Real LLM recommendation quality, human approval integration, Linux, and hosted CI remain open. [Recommendation architecture](ARCHITECTURE.md#phase-7c-resolution-recommendations)
 
 ## Phase 7B read-only incident investigation
 
