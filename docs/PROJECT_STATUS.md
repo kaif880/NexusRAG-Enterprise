@@ -1,8 +1,20 @@
 # Project status
 
-**Phase 6D agent security evaluation on Windows · 3 December 2026**
+**Phase 7A incident management foundation on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 7A incident management foundation
+
+Started from `472e281`. Incidents & Tickets supports authenticated creation, unique ticket IDs, scoped search and filtering, assignment, classification, status changes, and resolution history. Ticket writes and their security audit records are atomic. Administrators have organization-wide access and IT engineers have access within their current department. The application exposes read-only service and repository methods for future investigation.
+
+Chrome verified sign-in, incident creation, exact ticket ID search, assignment, two status transitions, and visible resolution history against the isolated API and PostgreSQL database. The 390 px viewport and local health and CORS smoke check passed.
+
+Five focused PostgreSQL tests passed, including migration metadata parity, retention of an existing record through an empty-ticket downgrade, rejection of a populated-ticket downgrade, lifecycle history, and role and department denial. Of two concurrent writes using the same version, one succeeded and one received HTTP 409. Five deterministic agent routing and execution regression tests also passed during the phase.
+
+The focused frontend suite passed **35 tests**. ESLint, TypeScript, and the production build passed.
+
+The configured development database on port 55433 remains on revision `20261203_0004`. Deployment of additive revision `20261203_0005` remains pending. Assisted incident investigation, approvals, Linux and hosted CI verification remain open. [Incident architecture](ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
 
 ## Phase 6D agent security and evaluation
 

@@ -2,7 +2,7 @@
 
 Secure retrieval and grounded answers for enterprise knowledge
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact source citations. The read-only agent API routes authorized retrieval and grounded answers through LangGraph. The incident and ticket interface remains a preview. [Roadmap](docs/ROADMAP.md)
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact source citations. The read-only agent API routes authorized retrieval and grounded answers through LangGraph. Incidents & Tickets provides a department-scoped queue, assignments, and resolution history. [Roadmap](docs/ROADMAP.md)
 
 Phase 5 verification includes a genuine local Gemma browser answer in Phase 5C and a matched 32-query retrieval comparison in Phase 5D. Semantic search remains the default. The deterministic answer evaluation passed seven synthetic cases. The Phase 5D cold and warm Gemma benchmark stopped at the memory guard or preflight, so that batch has no completed real-model timings or quality scores. Human review, reranker measurement, and Linux and hosted CI verification remain pending. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/RAG_EVALUATION_PHASE5D.md)
 
@@ -160,6 +160,10 @@ The authenticated `POST /api/v1/answers` API accepts `question` and optional `co
 ## Read-only agent API
 
 Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `query`, optional `collection_id` and `document_id`, and `action` set to `retrieve` or `answer`. The default is `answer`. The caller needs IT workspace and document-read permissions. Retrieval uses the existing MiniLM index. Answers require the configured local Ollama provider and use the same validated citations as the Assistant. The response includes request ID, step count, and latency. Runtime dependencies are included in `backend/requirements.txt`. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6d-agent-security)
+
+### Incidents & Tickets
+
+Apply Alembic revision `20261203_0005` before using the ticket queue. Run `..\.venv\Scripts\python.exe -m alembic upgrade 20261203_0005` from `backend/` against the intended database. Administrators can work across departments, and IT engineers work in their own department. Use **New ticket** to report an incident or support request, then select its ticket ID to open its details, assignment, and history. [Incident lifecycle](docs/ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
 
 ## Local checks
 

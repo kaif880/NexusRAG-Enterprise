@@ -21,6 +21,7 @@ from nexusrag.api.errors import (
     handle_integrity_error, handle_validation_error,
 )
 from nexusrag.api.health import router as health_router
+from nexusrag.api.incidents import router as incidents_router
 from nexusrag.api.readiness import router as readiness_router
 from nexusrag.config.logging import configure_logging
 from nexusrag.config.settings import API_VERSION, Settings
@@ -71,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(embeddings_router, prefix="/api/v1")
     app.include_router(answers_router, prefix="/api/v1")
     app.include_router(agents_router, prefix="/api/v1")
+    app.include_router(incidents_router, prefix="/api/v1")
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(IntegrityError, handle_integrity_error)
     for database_error in (OperationalError, InterfaceError, TimeoutError):

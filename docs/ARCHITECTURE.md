@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 7A incidents and support tickets
+
+The existing Incidents & Tickets route uses the authenticated client to call `/api/v1/incidents`. The service provides paginated exact-ID and PostgreSQL keyword search, scoped details and history, and dedicated assignment, classification, and status endpoints. PostgreSQL generates the ticket number and indexes title and description search. Department and status restrictions are also enforced by the backend.
+
+Tickets move from open to in progress to resolved. Resolving requires a resolution note. Resolved tickets can reopen to in progress or close. Closed tickets are terminal. PostgreSQL row locks and client-supplied versions serialize updates and reject stale mutations. Each change appends a ticket history row and a request-correlated security audit record.
+
+The scoped listing service and repository lookup are available for a future read-only investigation. The agent graph and private MCP tool catalog are unchanged.
+
 ## Phase 6D agent security
 
 The API and MCP worker enforce the IT workspace and document-read permissions from current database state. The API verifies returned passages against the authorized published index before displaying them or passing them to the answer provider. The verification reuses the retrieval query's document and collection filters. Graph routing remains fixed to two steps with one worker invocation. [Security boundary and isolation limits](SECURITY.md#phase-6d-agent-hardening)

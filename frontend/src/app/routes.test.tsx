@@ -18,7 +18,8 @@ const admin: AuthContextValue = {
     id: 'test-admin', display_name: 'Route Test Admin', email: 'routes@example.com', is_active: true,
     department_id: null, department_name: null, roles: ['admin'],
     permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read',
-      'users:manage', 'roles:assign', 'departments:manage', 'documents:read', 'documents:manage', 'documents:permissions'],
+      'users:manage', 'roles:assign', 'departments:manage', 'documents:read', 'documents:manage', 'documents:permissions',
+      'incidents:read', 'incidents:write'],
   } },
   retry: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), refreshProfile: vi.fn(),
   request: async <T,>(path: string) => {
@@ -100,6 +101,59 @@ describe('route composition', () => {
     expect(screen.getByRole('heading', { name: 'Page temporarily unavailable' })).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeTruthy()
     expect(screen.queryByText('Private route error details')).toBeNull()
+  })
+})
+
+describe('incident tickets', () => {
+  it('searches, opens a ticket and updates status with the current version', async () => {
+    const ticket = {
+      id: 'ticket-fixture', ticket_id: 'INC-000001', kind: 'incident', title: 'Office network', status: 'open',
+      severity: 'medium', priority: 'p3', department_name: 'Engineering', assignee_name: null,
+      description: '<script>synthetic report</script>', updated_at: '2026-12-03T00:00:00Z', version: 2,
+      allowed_statuses: ['in_progress'],
+    }
+    const calls = vi.fn()
+    const page = (items: unknown[]) => ({ items, total: items.length, limit: 20, offset: 0 })
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      calls(path, options?.json)
+      if (path.endsWith('/status')) {
+        ticket.status = 'in_progress'
+        ticket.version++
+        ticket.allowed_statuses = ['resolved']
+        return ticket as T
+      }
+      if (path.includes('/assignees')) return [] as T
+      if (path.includes('/history')) return page([]) as T
+      if (path.endsWith('/ticket-fixture')) return ticket as T
+      if (path.startsWith('/incidents?')) return page([ticket]) as T
+      return admin.request<T>(path)
+    }
+    renderApp('/incidents', appRoutes, { ...admin, request })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tickets' }), { target: { value: 'Office network' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }))
+    await waitFor(() => expect(calls).toHaveBeenCalledWith(expect.stringContaining('q=Office+network'), undefined))
+    fireEvent.click(await screen.findByRole('button', { name: 'INC-000001' }))
+    const description = await screen.findByText(ticket.description)
+    expect(description.querySelector('script')).toBeNull()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Next status' }), { target: { value: 'in_progress' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Update status' }))
+    await waitFor(() => expect(calls).toHaveBeenCalledWith('/incidents/ticket-fixture/status', {
+      version: 2, status: 'in_progress', resolution: null,
+    }))
+    expect(await screen.findByText('INC-000001 updated.')).toBeTruthy()
+  })
+
+  it('blocks the Incidents route before querying tickets without read permission', () => {
+    if (admin.state.kind !== 'authenticated') throw new Error('Expected test user')
+    const calls = vi.fn()
+    const request = <T,>(path: string, options?: RequestOptions) => {
+      calls(path, options)
+      return admin.request<T>(path, options)
+    }
+    renderApp('/incidents', appRoutes, { ...admin, request,
+      state: { kind: 'authenticated', user: { ...admin.state.user, permissions: ['workspace:access'] } } })
+    expect(screen.getByRole('heading', { name: 'Access denied' })).toBeTruthy()
+    expect(calls).not.toHaveBeenCalledWith(expect.stringContaining('/incidents'), expect.anything())
   })
 })
 

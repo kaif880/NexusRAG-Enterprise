@@ -1,0 +1,23 @@
+.ticket-heading { flex-wrap: wrap; gap: 0.55rem; }
+.ticket-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ticket-wide { grid-column: 1 / -1; }
+.ticket-body { display: grid; gap: 0.45rem; padding: 0.8rem 1rem; overflow-wrap: anywhere; }
+.ticket-body small { color: var(--muted); }
+.ticket-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-label { max-width: 18rem; overflow-wrap: anywhere; }
+.ticket-history { margin: 0; padding: 0.8rem 1rem 0.8rem 2rem; font-size: 0.84rem; }
+.ticket-history li + li { margin-top: 0.8rem; }
+.ticket-history li { overflow-wrap: anywhere; }
+.ticket-form-grid textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 0.5rem 0.62rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+@media (max-width: 30rem) {
+  .ticket-form-grid { grid-template-columns: minmax(0, 1fr); }
+}

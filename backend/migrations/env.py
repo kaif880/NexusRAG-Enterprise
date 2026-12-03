@@ -1,13 +1,13 @@
 from alembic import context
 
 from nexusrag.config.settings import Settings
-from nexusrag.models import documents, embeddings  # noqa: F401
+from nexusrag.models import documents, embeddings, incidents  # noqa: F401
 from nexusrag.models.identity import Base
 from nexusrag.repositories.database import Database
 
 
 def migrate(connection) -> None:
-    context.configure(connection=connection, target_metadata=documents.Document.metadata, compare_server_default=True)
+    context.configure(connection=connection, target_metadata=Base.metadata, compare_server_default=True)
     with context.begin_transaction():
         context.run_migrations()
 

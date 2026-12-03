@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 7A incident lifecycle
+
+Use one department-scoped queue for incidents and support requests. PostgreSQL generates a shared unique sequence number and the public ticket ID includes the type prefix. Internal API URLs use immutable UUIDs. A ticket keeps its department and type throughout the lifecycle.
+
+The backend authorizes against the caller's current identity and department. Ticket mutations take the existing identity lock before locking the ticket row. Version checks reject stale updates. Persist lifecycle history and the corresponding metadata-only audit event in the same transaction. Downgrade can remove an empty incident schema and fails if tickets exist.
+
 ## Phase 6D agent trust boundary
 
 Require both IT workspace and document-read permissions before launching a workflow and whenever the worker accesses data. Bind identity from the verified bearer session. Reauthorize the parent before it uses retrieval results, and compare each passage and its metadata against the scoped current index using the requested document and collection filters. Reject the entire result if any entry fails verification. The answer path retains its published-source and citation rechecks after inference.

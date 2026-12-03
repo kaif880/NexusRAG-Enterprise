@@ -1,5 +1,11 @@
 # Security
 
+## Phase 7A incident authorization
+
+Administrators can access tickets across departments. IT engineers can access and manage their own department's tickets. A ticket assigned to an individual stays visible to that department's authorized IT users. An eligible assignee must be active, in the ticket's department, and hold an administrator or IT engineer role at assignment time.
+
+Ticket search, details, history, and assignee lookup enforce identical department scope. Mutations reject stale versions and invalid transitions and use the authenticated principal as the actor. Authorized ticket history includes resolution text, while the separate security audit stores IDs and operation metadata. Browser rendering treats ticket descriptions and resolutions as plain text.
+
 ## Phase 4 retrieval controls
 
 - The authenticated actor's current roles and data scope are checked in SQL before ranking. The query also requires a current published version, an active document, and a completed job for the configured embedding profile. The HNSW evaluation uses the same eligibility conditions. Private grants can be revoked without reindexing.

@@ -27,8 +27,7 @@ export const modules = [
   { id: 'search', path: '/search', title: 'Intelligent Search', section: 'Workspace', icon: Search,
     summary: 'Find relevant passages in your published documents.', accent: 'violet' },
   { id: 'incidents', path: '/incidents', title: 'Incidents & Tickets', section: 'Workspace', icon: Ticket,
-    summary: 'Investigate incidents and follow support tickets through resolution.', accent: 'amber',
-    capabilities: ['Incident investigation', 'Support ticket tracking', 'Resolution history'] },
+    summary: 'Track incidents and follow support tickets through resolution.', accent: 'amber' },
   { id: 'workflows', path: '/workflows', title: 'AI Workflows', section: 'Workspace', icon: Workflow,
     summary: 'Run read-only retrieval and grounded answer workflows.', accent: 'blue' },
   { id: 'approvals', path: '/approvals', title: 'Approvals', section: 'Workspace', icon: ClipboardCheck,
@@ -58,7 +57,7 @@ export type ModuleId = AppModule['id']
 const modulePermissions: Partial<Record<ModuleId, string>> = {
   knowledge: 'documents:read',
   search: 'documents:read',
-  incidents: 'it:workspace', workflows: 'it:workspace', approvals: 'it:workspace',
+  incidents: 'incidents:read', workflows: 'it:workspace', approvals: 'it:workspace',
   evaluation: 'administration:preview', observability: 'administration:preview',
   security: 'audit:read', users: 'users:manage', departments: 'departments:manage',
 }
