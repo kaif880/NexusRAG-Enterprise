@@ -32,7 +32,16 @@ class AnswerCitation(Input):
     quote: str
 
 
+class AnswerTiming(Input):
+    retrieval_ms: float
+    model_ms: float | None = None
+    total_ms: float
+    model_load_ms: float | None = None
+    model_decode_ms: float | None = None
+
+
 class AnswerResponse(Input):
     status: Literal["answered", "insufficient_evidence"]
     answer: str
     citations: list[AnswerCitation]
+    timing: AnswerTiming

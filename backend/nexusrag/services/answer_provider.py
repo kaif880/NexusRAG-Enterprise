@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from threading import BoundedSemaphore
 from typing import Protocol
 
@@ -12,8 +13,15 @@ from nexusrag.errors import ApiError
 MAX_RESPONSE_BYTES = 65536
 
 
+@dataclass(frozen=True)
+class ProviderCompletion:
+    content: str
+    load_ms: float | None = None
+    decode_ms: float | None = None
+
+
 class AnswerProvider(Protocol):
-    def generate(self, system: str, prompt: str, schema: dict) -> str: ...
+    async def generate(self, system: str, prompt: str, schema: dict) -> ProviderCompletion: ...
 
 
 class OllamaAnswerProvider:
@@ -22,17 +30,18 @@ class OllamaAnswerProvider:
         self.model = settings.answer_model
         self.timeout = settings.answer_timeout_seconds
         self.context_tokens = settings.answer_context_tokens
+        self.keep_alive = settings.answer_keep_alive_seconds
         self.slot = BoundedSemaphore(1)
 
-    def generate(self, system: str, prompt: str, schema: dict) -> str:
+    async def generate(self, system: str, prompt: str, schema: dict) -> ProviderCompletion:
         if not self.slot.acquire(blocking=False):
             raise ApiError(503, "answer_provider_busy", "The local answer model is busy.")
         try:
-            return anyio.run(self._generate, system, prompt, schema)
+            return await self._generate(system, prompt, schema)
         finally:
             self.slot.release()
 
-    async def _generate(self, system: str, prompt: str, schema: dict) -> str:
+    async def _generate(self, system: str, prompt: str, schema: dict) -> ProviderCompletion:
         try:
             with anyio.fail_after(self.timeout):
                 async with httpx2.AsyncClient(base_url=self.origin, trust_env=False, follow_redirects=False) as client:
@@ -45,7 +54,7 @@ class OllamaAnswerProvider:
                     ):
                         raise self._unavailable()
                     reply = await self._post(client, "/api/chat", {
-                        "model": self.model, "stream": False, "format": schema, "keep_alive": 0,
+                        "model": self.model, "stream": False, "format": schema, "keep_alive": self.keep_alive,
                         "options": {"temperature": 0, "num_ctx": self.context_tokens, "num_predict": 240},
                         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
                     })
@@ -56,7 +65,10 @@ class OllamaAnswerProvider:
                         or not isinstance(message.get("content"), str)
                     ):
                         raise self._invalid_response()
-                    return message["content"]
+                    return ProviderCompletion(
+                        message["content"], self._milliseconds(reply.get("load_duration")),
+                        self._milliseconds(reply.get("eval_duration")),
+                    )
         except (TimeoutError, httpx2.TimeoutException):
             raise ApiError(504, "answer_provider_timeout", "The local answer model timed out.") from None
         except httpx2.RequestError:
@@ -78,6 +90,10 @@ class OllamaAnswerProvider:
         if not isinstance(value, dict):
             raise self._invalid_response()
         return value
+
+    @staticmethod
+    def _milliseconds(value: object) -> float | None:
+        return round(value / 1_000_000, 2) if type(value) is int and value >= 0 else None
 
     @staticmethod
     def _invalid_response() -> ApiError:

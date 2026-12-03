@@ -48,6 +48,17 @@
 .conversation-history { grid-area: history; }
 .conversation-sources { grid-area: sources; }
 .conversation-sources section + section { border-top: 1px solid var(--border); }
+.assistant-turns, .assistant-history, .assistant-citations { display: grid; gap: 0.65rem; }
+.assistant-turns, .assistant-history { padding: 0; list-style: none; }
+.assistant-turns > li { display: grid; gap: 0.65rem; overflow-wrap: anywhere; scroll-margin-top: 1rem; }
+.assistant-question, .assistant-reply { padding: 0.75rem; border-radius: var(--radius-sm); }
+.assistant-question { background: var(--blue-soft); }
+.assistant-reply { border: 1px solid var(--border); }
+.assistant-question p, .assistant-answer { white-space: pre-wrap; }
+.assistant-citations { padding-inline-start: 1.2rem; font-size: 0.8rem; }
+.assistant-citations small, .assistant-timing { display: block; color: var(--muted); font-size: 0.75rem; }
+.assistant-timing, .assistant-reply .button { margin-top: 0.5rem; }
+.assistant-history, .conversation-sources { overflow-wrap: anywhere; }
 .example-questions { display: grid; gap: 0.38rem; max-width: 30rem; margin-inline: auto; }
 .example-questions h3 { color: var(--muted); font-size: 0.75rem; margin: 0.35rem 0 0.17rem; }
 .example-question {

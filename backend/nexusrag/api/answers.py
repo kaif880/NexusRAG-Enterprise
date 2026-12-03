@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from anyio import fail_after
+from anyio import create_task_group, fail_after, sleep
 from fastapi import APIRouter, Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from nexusrag.api.dependencies import AuthSettings, Db, bearer, get_current_user, require_permission
 from nexusrag.errors import ApiError
@@ -37,14 +38,14 @@ async def answer_body(request: Request, _actor: Read) -> AnswerQuery:
 
 
 @router.post("", openapi_extra=ANSWER_BODY)
-def answer(
+async def answer(
     body: Annotated[AnswerQuery, Depends(answer_body)], request: Request, settings: AuthSettings,
     db: Db, actor: Read, credentials: Credentials,
 ) -> AnswerResponse:
     provider = request.app.state.answer_provider
     if provider is None:
         raise ApiError(503, "answer_provider_disabled", "Local answer generation is disabled.")
-    if not settings.embeddings_enabled or not database_ready(db):
+    if not settings.embeddings_enabled or not await run_in_threadpool(database_ready, db):
         raise ApiError(503, "embedding_index_unavailable", "The embedding index is unavailable.")
 
     def reauthorize() -> User:
@@ -53,4 +54,23 @@ def answer(
             raise ApiError(403, "permission_denied", "You do not have permission to read documents.")
         return user
 
-    return generate_answer(db, actor, body, request.app.state.embedding_model, provider, reauthorize)
+    result = None
+    failure = None
+    async with create_task_group() as tasks:
+        async def cancel_on_disconnect():
+            while not await request.is_disconnected():
+                await sleep(0.15)
+            tasks.cancel_scope.cancel()
+
+        tasks.start_soon(cancel_on_disconnect)
+        try:
+            result = await generate_answer(db, actor, body, request.app.state.embedding_model, provider, reauthorize)
+        except ApiError as error:
+            failure = error
+        finally:
+            tasks.cancel_scope.cancel()
+    if failure:
+        raise failure
+    if result is None:
+        raise ApiError(499, "answer_cancelled", "Answer generation was cancelled.")
+    return result

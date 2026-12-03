@@ -1,12 +1,20 @@
 # Project status
 
-**Phase 5B verified with a local model on synthetic data · 3 December 2026**
+**Phase 5C verified in Chrome with the local model · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
 
+## Phase 5C assistant and citation experience
+
+The verified Phase 5B baseline is committed locally as `1352504`. The existing AI Assistant now submits authenticated questions and displays a conversation in page memory. It supports cancellation, retry, timeout, and insufficient-evidence states. Responses arrive as complete answers. Citations open the exact version and highlight the returned quote after an independent access check.
+
+Chrome asked one synthetic account-recovery question using Gemma 3 4B on the local Ollama runtime. It displayed one grounded citation and opened the matching highlight in the Knowledge Base. The page stayed within a 390-pixel viewport, and the browser check found no conversation content in local storage. Server timings were **1.52 s retrieval**, **70.83 s model wall time**, and **76.06 s total answer pipeline**. Ollama reported **47.03 s load** and **7.23 s decode** within the model stage. Model loading was the largest contributor. The development profile uses a 1,024-token context and unloads after each request to limit memory pressure. A bounded warm keep-alive is configurable for hosts with more available memory.
+
+Gemma is enabled in the ignored development configuration and runs on numeric loopback port `11435` with cloud access disabled. Managed startup, live route checks, and smoke passed after reloading the development application. **11 targeted backend tests** and **39 frontend tests** passed, along with ESLint, TypeScript, and the production build. The browser check used a disposable database and the active and rollback database configurations stayed in place.
+
 ## Phase 5B grounded answers
 
-The authenticated `POST /api/v1/answers` endpoint uses exact MiniLM retrieval and an opt-in loopback-only Ollama provider. It validates each quotation and rechecks source access and the user session before returning citations. The default development configuration leaves answer generation off. Local verification reused the cached Gemma 3 4B model on `D:`, with a 1,024-token context and a 150-second timeout on this 8 GiB host.
+The authenticated `POST /api/v1/answers` endpoint uses exact MiniLM retrieval and an opt-in loopback-only Ollama provider. It validates each quotation and rechecks source access and the user session before returning citations. The checked-in defaults leave answer generation off. Phase 5B verification reused the cached Gemma 3 4B model on `D:`, with a 1,024-token context and a 150-second timeout on this 8 GiB host.
 
 **12 targeted backend tests passed.** Mocked provider tests covered local-only routing, deadlines, citation rejection, excluded passages, prompt injection filtering, and permission changes during inference. A separate real Ollama test generated an answer to a synthetic account-recovery question, verified the quote and its document and version references, and took 134.22 seconds end to end. Pip dependency validation passed. Live readiness, OpenAPI, and the smoke script passed against the isolated Phase 5B API and the existing frontend. [Local setup](../README.md#grounded-answers-api)
 

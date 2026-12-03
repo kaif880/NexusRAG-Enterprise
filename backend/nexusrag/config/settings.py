@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     answer_model: str | None = None
     answer_timeout_seconds: int = Field(default=60, ge=1, le=180)
     answer_context_tokens: int = Field(default=2048, ge=1024, le=4096)
+    answer_keep_alive_seconds: int = Field(default=0, ge=0, le=60)
 
     @field_validator("answer_ollama_origin")
     @classmethod

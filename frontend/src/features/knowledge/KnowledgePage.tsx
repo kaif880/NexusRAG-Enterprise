@@ -9,6 +9,7 @@ import type { Department } from '../identity/models'
 import { useOperation, usePolling, useResource } from '../identity/useResource'
 import type { Page } from '../identity/useResource'
 import { DocumentDrawer } from './DocumentDrawer'
+import { parseCitation } from './sourceCitation'
 import { jobLabels, visibilityLabels } from './documents'
 import type { Collection, DocumentRecord, Scope, UploadLimits } from './documents'
 import { ScopeFields, UploadForm } from './UploadForm'
@@ -62,11 +63,13 @@ export function KnowledgePage() {
   const [location, setLocation] = useSearchParams()
   const selected = location.get('document')
   const linkedVersion = location.get('version') ?? ''
+  const citation = linkedVersion ? parseCitation(location) : undefined
   function setSelected(documentId?: string) {
     const next = new URLSearchParams(location)
     if (documentId) next.set('document', documentId)
     else next.delete('document')
     next.delete('version')
+    for (const parameter of ['chunk', 'start', 'end']) next.delete(parameter)
     setLocation(next, { replace: true })
   }
   const [editing, setEditing] = useState<Collection | null>(null)
@@ -161,7 +164,7 @@ export function KnowledgePage() {
           retry={() => { limits.reload(); collections.reload() }} />}
       </section>}
     </div>
-    {selected && <DocumentDrawer key={selected + linkedVersion} documentId={selected} initialVersion={linkedVersion} settings={limits.data} options={options}
+    {selected && <DocumentDrawer key={location.toString()} documentId={selected} initialVersion={linkedVersion} citation={citation} settings={limits.data} options={options}
       close={() => setSelected(undefined)} changed={() => documents.reload()} />}
   </>
 }

@@ -149,9 +149,11 @@ $env:OLLAMA_NUM_PARALLEL = '1'
 ollama serve
 ```
 
-In the ignored `backend/.env`, enable embeddings and set `NEXUSRAG_ANSWER_PROVIDER=ollama`, `NEXUSRAG_ANSWER_OLLAMA_ORIGIN=http://127.0.0.1:11435`, and `NEXUSRAG_ANSWER_MODEL=gemma3:4b` for the cached model used in verification. For a memory-constrained host, set `NEXUSRAG_ANSWER_CONTEXT_TOKENS=1024` and `NEXUSRAG_ANSWER_TIMEOUT_SECONDS=150`. Restart the API to load those settings.
+In the ignored `backend/.env`, enable embeddings and set `NEXUSRAG_ANSWER_PROVIDER=ollama`, `NEXUSRAG_ANSWER_OLLAMA_ORIGIN=http://127.0.0.1:11435`, and `NEXUSRAG_ANSWER_MODEL=gemma3:4b` for the cached model used in verification. The 8 GiB development host uses `NEXUSRAG_ANSWER_CONTEXT_TOKENS=1024` and `NEXUSRAG_ANSWER_TIMEOUT_SECONDS=180` to allow for cold starts. Restart the API to load those settings.
 
-Send `POST /api/v1/answers` with a bearer access token and JSON containing `question`, plus optional `collection_id` or `document_id`. The endpoint returns verified quotations and source references or an insufficient-evidence response. The Swagger page documents the request and response. The integration test uses synthetic documents and runs only with `NEXUSRAG_RUN_LLM_TESTS=1` and a local Gemma server on port `11435`.
+Open **AI Assistant** to submit a question and review its sources. Citations open the Knowledge Base in a new tab and highlight the quoted text after a fresh access check. Conversation history is held in memory on the page. Each question is answered independently.
+
+The authenticated `POST /api/v1/answers` API accepts `question` and optional `collection_id` or `document_id` filters. It returns verified quotations or an insufficient-evidence response, with retrieval, model, and total pipeline timings. The default `NEXUSRAG_ANSWER_KEEP_ALIVE_SECONDS=0` unloads the model after a response. It can be set to up to 60 seconds for a warm model where memory permits. The integration test uses synthetic documents and runs only with `NEXUSRAG_RUN_LLM_TESTS=1` and a local Gemma server on port `11435`.
 
 ## Local checks
 

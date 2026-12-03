@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 5C assistant and exact citations
+
+The AI Assistant sends one authenticated answer request at a time. Conversation turns stay in memory. The UI displays a pending state until the complete answer arrives, and distinguishes cancellation, timeout, and insufficient evidence. The response includes retrieval, model, and total pipeline timing, plus model load and decode timings when provided by Ollama.
+
+A citation opens the Knowledge Base at its version and requested character range. `GET /api/v1/documents/{document_id}/versions/{version_id}/chunks/{chunk_id}` checks current document and collection access and verifies the version and chunk relationships. The browser renders the returned chunk as text and highlights the cited span.
+
 ## Phase 5B grounded answers
 
 `POST /api/v1/answers` requires a valid bearer session with document read permission. It accepts a `question` and optional `collection_id` and `document_id` filters. Exact MiniLM search selects bounded passages from current, accessible published versions. The Ollama provider receives the question and numbered excerpts. It selects verbatim evidence quotes in JSON.

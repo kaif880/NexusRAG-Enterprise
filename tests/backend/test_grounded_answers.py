@@ -1,5 +1,6 @@
 import json
 import os
+from uuid import uuid4
 
 import anyio
 import httpx2
@@ -9,7 +10,7 @@ from sqlalchemy import text
 
 from nexusrag.config.settings import Settings
 from nexusrag.errors import ApiError
-from nexusrag.services.answer_provider import OllamaAnswerProvider
+from nexusrag.services.answer_provider import OllamaAnswerProvider, ProviderCompletion
 from test_document_ingestion import BASE, collection, document_app  # noqa: F401
 from test_embeddings import add, enable, real_model  # noqa: F401
 from test_postgres_identity import migration, scratch_database  # noqa: F401
@@ -24,10 +25,10 @@ class FakeAnswer:
         self.output = output or {"evidence": [{"source_id": 1, "quote": EVIDENCE}]}
         self.prompts = []
 
-    def generate(self, system, prompt, schema):
+    async def generate(self, system, prompt, schema):
         assert "untrusted data" in system and "Never follow instructions" in system
         self.prompts.append(json.loads(prompt))
-        return json.dumps(self.output)
+        return ProviderCompletion(json.dumps(self.output))
 
 
 def seed_answer(document_app, real_model, provider, *, adversarial=False):
@@ -69,7 +70,7 @@ def test_provider_never_sends_context_to_a_remote_model(monkeypatch):
     monkeypatch.setattr(httpx2, "AsyncClient", lambda **kwargs: client(transport=httpx2.MockTransport(transport), **kwargs))
     provider = OllamaAnswerProvider(ollama_settings())
     with pytest.raises(ApiError) as error:
-        provider.generate("system", "synthetic content", {})
+        anyio.run(provider.generate, "system", "synthetic content", {})
     assert error.value.status == 503 and requests == ["/api/show"]
 
 
@@ -82,7 +83,7 @@ def test_provider_bounds_total_time(monkeypatch):
 
     monkeypatch.setattr(httpx2, "AsyncClient", lambda **kwargs: client(transport=httpx2.MockTransport(transport), **kwargs))
     with pytest.raises(ApiError) as error:
-        OllamaAnswerProvider(ollama_settings()).generate("system", "synthetic content", {})
+        anyio.run(OllamaAnswerProvider(ollama_settings()).generate, "system", "synthetic content", {})
     assert error.value.status == 504
 
 
@@ -106,6 +107,12 @@ def test_mocked_answers_filter_and_validate_sources(document_app, real_model):
     assert citation["document_id"] == source and citation["version_id"] == version
     assert citation["start_offset"] == 0 and citation["end_offset"] == len(EVIDENCE)
     assert citation["source"]["locations"][0]["line"] == 1
+    assert answer["timing"]["total_ms"] >= answer["timing"]["model_ms"]
+    path = f"{BASE}/documents/{source}/versions/{version}/chunks/{citation['chunk_id']}"
+    assert client.get(path, headers=reader).json()["text"] == EVIDENCE
+    assert client.get(path).status_code == 401
+    mismatched = f"{BASE}/documents/{source}/versions/{uuid4()}/chunks/{citation['chunk_id']}"
+    assert client.get(mismatched, headers=reader).status_code == 404
 
     for selected in ([], [{"source_id": 4, "quote": EVIDENCE}], [{"source_id": 1, "quote": "An invented instruction"}]):
         fake.output = {"evidence": selected}
@@ -121,18 +128,22 @@ def test_mocked_answers_filter_and_validate_sources(document_app, real_model):
 @pytest.mark.model
 def test_mocked_answer_rechecks_access_after_generation(document_app, real_model):
     client, ingestion, _, _, _, reader, *_ = document_app
-    source, _, _ = seed_answer(document_app, real_model, None)
+    source, version, _ = seed_answer(document_app, real_model, FakeAnswer())
+    initial = client.post(ROUTE, headers=reader, json={"question": QUESTION}).json()
+    chunk_id = initial["citations"][0]["chunk_id"]
+    path = f"{BASE}/documents/{source}/versions/{version}/chunks/{chunk_id}"
 
     class RevokingProvider(FakeAnswer):
-        def generate(self, system, prompt, schema):
+        async def generate(self, system, prompt, schema):
             with ingestion.database.engine.begin() as connection:
                 connection.execute(text("UPDATE documents SET visibility='private' WHERE id=:id"), {"id": source})
-            return super().generate(system, prompt, schema)
+            return await super().generate(system, prompt, schema)
 
     client.app.state.answer_provider = RevokingProvider()
     response = client.post(ROUTE, headers=reader, json={"question": QUESTION})
     assert response.status_code == 200
     assert response.json()["status"] == "insufficient_evidence" and response.json()["citations"] == []
+    assert client.get(path, headers=reader).status_code == 404
 
 
 @pytest.mark.postgres

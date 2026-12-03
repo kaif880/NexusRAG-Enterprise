@@ -8,6 +8,7 @@ import { HealthProvider } from '../features/health/HealthProvider'
 import { PreferencesProvider } from '../features/preferences/PreferencesProvider'
 import { preferencesKey } from '../features/preferences/preferences'
 import type { RequestOptions } from '../lib/api'
+import { ApiRequestError } from '../lib/api'
 import { modules } from './modules'
 import { appRoutes, RouteError } from './routes'
 
@@ -206,16 +207,58 @@ describe('unavailable services', () => {
     expect(called).toHaveBeenCalledWith('/hybrid/search', expect.objectContaining({ method: 'POST' }))
   })
 
-  it('allows local assistant drafts while Send remains disabled', async () => {
-    renderApp('/assistant')
+  it('submits an example and renders answers safely with exact source links', async () => {
+    const requested = vi.fn()
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      if (path !== '/answers') return admin.request<T>(path)
+      requested(options)
+      return { status: 'answered', answer: '<script>unsafe()</script>', citations: [{
+        document_id: 'doc', version_id: 'version', chunk_id: 'chunk', title: 'Policy',
+        start_offset: 2, end_offset: 9, source: { locations: [{ page: 1 }] },
+      }], timing: { retrieval_ms: 10, model_ms: 30, total_ms: 41 } } as T
+    }
+    renderApp('/assistant', appRoutes, { ...admin, request })
     await screen.findByText('API connected')
     const example = 'Where can I find the incident escalation policy?'
     fireEvent.click(screen.getByRole('button', { name: example }))
     const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message draft' })
     expect(draft.value).toBe(example)
     expect(document.activeElement).toBe(draft)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send' }).disabled).toBe(true)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const answer = await screen.findByText('<script>unsafe()</script>')
+    expect(answer.querySelector('script')).toBeNull()
+    expect(requested).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', json: { question: example } }))
+    const citation = within(answer.parentElement!).getByRole('link', { name: 'Policy' })
+    expect(citation.getAttribute('href')).toBe('/knowledge-base?document=doc&version=version&chunk=chunk&start=2&end=9')
+    expect(citation.getAttribute('target')).toBe('_blank')
+    expect(JSON.stringify(localStorage)).not.toContain(example)
+  })
+
+  it('blocks duplicate sends and allows cancellation, timeout, and retry', async () => {
+    const requests: RequestOptions[] = []
+    const request = async <T,>(path: string, options?: RequestOptions) => {
+      if (path !== '/answers') return admin.request<T>(path)
+      requests.push(options!)
+      if (requests.length === 1) return new Promise<T>(() => {})
+      if (requests.length === 2) throw new ApiRequestError(504, 'answer_provider_timeout', 'Model timed out')
+      return { status: 'insufficient_evidence', answer: 'No accessible evidence.', citations: [],
+        timing: { retrieval_ms: 10, model_ms: null, total_ms: 15 } } as T
+    }
+    renderApp('/assistant', appRoutes, { ...admin, request })
+    const draft = screen.getByRole('textbox', { name: 'Message draft' })
+    fireEvent.change(draft, { target: { value: 'How do I recover my account?' } })
+    const form = draft.closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(requests).toHaveLength(1)
+    expect(screen.getByText('Generating an answer…')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(requests[0].signal?.aborted).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Answer generation timed out.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No accessible evidence.')).toBeTruthy()
+    expect(requests.map(({ json }) => json)).toEqual(Array(3).fill({ question: 'How do I recover my account?' }))
   })
 
   it('enables document filters and requires a collection before uploading', async () => {

@@ -216,6 +216,19 @@ def chunks(db: Session, actor: User, document_id: UUID, version_id: UUID, reques
     return Page(items=[ChunkView.model_validate(row) for row in rows], total=total, limit=limit, offset=offset)
 
 
+def source_chunk(db: Session, actor: User, document_id: UUID, version_id: UUID, chunk_id: UUID, request_id: UUID) -> ChunkView:
+    ready_version(db, actor, document_id, version_id, request_id)
+    chunk = db.scalar(select(DocumentChunk).join(DocumentVersion, DocumentVersion.id == DocumentChunk.version_id).join(
+        Document, Document.id == DocumentVersion.document_id,
+    ).join(DocumentCollection, DocumentCollection.id == Document.collection_id).where(
+        Document.id == document_id, DocumentVersion.id == version_id, DocumentChunk.id == chunk_id,
+        queries.scope_query(Document, actor), queries.scope_query(DocumentCollection, actor),
+    ))
+    if chunk is None:
+        queries.denied(db, actor, request_id, chunk_id)
+    return ChunkView.model_validate(chunk)
+
+
 def permissions(db: Session, actor: User, document_id: UUID, request_id: UUID) -> DocumentPermissions:
     item = queries.scoped_document(db, actor, document_id, request_id)
     ids = list(db.scalars(select(DocumentAccess.user_id).where(DocumentAccess.document_id == item.id).order_by(DocumentAccess.user_id)))

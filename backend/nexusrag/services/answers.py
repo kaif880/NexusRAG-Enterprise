@@ -1,16 +1,18 @@
 import json
 import re
 from collections.abc import Callable
+from time import perf_counter
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from nexusrag.errors import ApiError
 from nexusrag.models.identity import User
 from nexusrag.repositories.document_queries import published_chunks
 from nexusrag.repositories.embedding_queries import ranking_statement
-from nexusrag.schemas.answers import AnswerCitation, AnswerQuery, AnswerResponse, ModelAnswer
-from nexusrag.services.answer_provider import AnswerProvider
+from nexusrag.schemas.answers import AnswerCitation, AnswerQuery, AnswerResponse, AnswerTiming, ModelAnswer
+from nexusrag.services.answer_provider import AnswerProvider, ProviderCompletion
 from nexusrag.services.retrieval import current_search_actor, encode_query, normalized_query
 
 SYSTEM_PROMPT = (
@@ -30,18 +32,10 @@ CONTEXT_LIMIT = 1800
 SOURCE_LIMIT = 600
 
 
-def insufficient_evidence() -> AnswerResponse:
-    return AnswerResponse(
-        status="insufficient_evidence", answer="I couldn't find enough evidence in the accessible sources.", citations=[],
-    )
-
-
-def generate_answer(
-    db: Session, actor: User, body: AnswerQuery, model, provider: AnswerProvider, reauthorize: Callable[[], User],
-) -> AnswerResponse:
+def retrieve_sources(db: Session, actor: User, body: AnswerQuery, model):
     question = normalized_query(body.question)
     if INJECTION_MARKERS.search(question):
-        return insufficient_evidence()
+        return question, {}
     vector = encode_query(model, question)
     actor = current_search_actor(db, actor.id)
     rows = db.execute(ranking_statement(
@@ -59,19 +53,50 @@ def generate_answer(
         sources[len(sources) + 1] = (row, excerpt)
         remaining -= len(excerpt)
     db.rollback()
-    if not sources:
-        return insufficient_evidence()
-    prompt = json.dumps({
-        "question": question,
-        "sources": [{"source_id": key, "text": excerpt} for key, (_, excerpt) in sources.items()],
-    }, ensure_ascii=False)
-    output = provider.generate(SYSTEM_PROMPT, prompt, ModelAnswer.model_json_schema())
+    return question, sources
+
+
+async def generate_answer(
+    db: Session, actor: User, body: AnswerQuery, model, provider: AnswerProvider, reauthorize: Callable[[], User],
+) -> AnswerResponse:
+    start = perf_counter()
+    question, sources = await run_in_threadpool(retrieve_sources, db, actor, body, model)
+    retrieval_end = perf_counter()
+    completion = None
+    model_ms = None
+    citations = []
+    if sources:
+        prompt = json.dumps({
+            "question": question,
+            "sources": [{"source_id": key, "text": excerpt} for key, (_, excerpt) in sources.items()],
+        }, ensure_ascii=False)
+        model_start = perf_counter()
+        completion = await provider.generate(SYSTEM_PROMPT, prompt, ModelAnswer.model_json_schema())
+        model_ms = round((perf_counter() - model_start) * 1000, 2)
+        citations = await run_in_threadpool(validate_citations, db, sources, completion, reauthorize)
+    timing = AnswerTiming(
+        retrieval_ms=round((retrieval_end - start) * 1000, 2), model_ms=model_ms,
+        total_ms=round((perf_counter() - start) * 1000, 2),
+        model_load_ms=completion.load_ms if completion else None,
+        model_decode_ms=completion.decode_ms if completion else None,
+    )
+    if not citations:
+        return AnswerResponse(
+            status="insufficient_evidence", answer="I couldn't find enough evidence in the accessible sources.",
+            citations=[], timing=timing,
+        )
+    return AnswerResponse(
+        status="answered", answer="\n\n".join(cite.quote for cite in citations), citations=citations, timing=timing,
+    )
+
+
+def validate_citations(db, sources, completion: ProviderCompletion, reauthorize: Callable[[], User]) -> list[AnswerCitation]:
     try:
-        answer = ModelAnswer.model_validate_json(output)
+        answer = ModelAnswer.model_validate_json(completion.content)
     except ValidationError:
         raise ApiError(502, "invalid_answer_provider_response", "The local answer model returned an invalid response.") from None
     if not answer.evidence:
-        return insufficient_evidence()
+        return []
     actor = reauthorize()
     latest = published_chunks(db, actor, [row["chunk_id"] for row, _ in sources.values()])
     citations = []
@@ -79,11 +104,11 @@ def generate_answer(
         source = sources.get(evidence.source_id)
         quote = evidence.quote.strip()
         if source is None or len(quote) < 12 or INJECTION_MARKERS.search(quote):
-            return insufficient_evidence()
+            return []
         row, excerpt = source
         match = excerpt.find(quote)
         if match < 0:
-            return insufficient_evidence()
+            return []
         start = row["start_offset"] + match
         end = start + len(quote)
         still_visible = latest.get(row["chunk_id"])
@@ -91,7 +116,7 @@ def generate_answer(
             still_visible is None or still_visible["document_id"] != row["document_id"]
             or still_visible["version_id"] != row["version_id"] or still_visible["text"][start:end] != quote
         ):
-            return insufficient_evidence()
+            return []
         citation = AnswerCitation(
             document_id=still_visible["document_id"], version_id=still_visible["version_id"],
             chunk_id=still_visible["chunk_id"], title=still_visible["title"], source=still_visible["source"],
@@ -99,4 +124,4 @@ def generate_answer(
         )
         if citation not in citations:
             citations.append(citation)
-    return AnswerResponse(status="answered", answer="\n\n".join(cite.quote for cite in citations), citations=citations)
+    return citations

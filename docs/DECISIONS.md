@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 5C assistant and source navigation
+
+Use the existing authenticated API client and retain the conversation in component memory. One request is active per assistant page. A cancellation aborts the browser request, and the API closes its provider request when it observes the disconnect. Answers and source text render as plain text. An exact citation link contains only version and chunk identifiers and character offsets. The Knowledge Base independently authorizes the chunk and marks the Unicode character range.
+
+Report retrieval, model wall time, and total answer pipeline time separately. Preserve native Ollama load and decode times when present. Keep the model unload default on the 8 GiB development host. A bounded keep-alive option permits a warm model on hosts with enough available memory.
+
 ## Phase 5B grounded answers
 
 Use an opt-in provider interface with a loopback-only Ollama adapter. Validate an installed GGUF model before supplying authorized excerpts. Disable proxies and redirects, use bounded input and output, enforce an inference deadline, and allow one local inference at a time per application process. The application has no model download or tool execution path.

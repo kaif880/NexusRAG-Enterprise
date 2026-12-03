@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Modal } from '../../components/Modal'
 import { IconButton } from '../../components/ui'
@@ -12,6 +12,8 @@ import { failureMessages, jobLabels, visibilityLabels } from './documents'
 import type { DocumentChunk, DocumentRecord, Preview, Scope, UploadLimits, Version } from './documents'
 import { ScopeFields, UploadForm } from './UploadForm'
 import type { ScopeOptions } from './UploadForm'
+import { splitCitation } from './sourceCitation'
+import type { SourceCitation } from './sourceCitation'
 
 interface PermissionBody extends Scope { read_user_ids: string[] }
 
@@ -104,8 +106,25 @@ function VersionContent({ path, version }: { path: string; version: Version }) {
   </section>
 }
 
-export function DocumentDrawer({ documentId, initialVersion = '', options, settings, close, changed }: {
-  documentId: string; initialVersion?: string; options: ScopeOptions; settings?: UploadLimits; close: () => void; changed: () => void
+function CitedSource({ path, citation }: { path: string; citation: SourceCitation }) {
+  const chunk = useResource<DocumentChunk>(path + '/chunks/' + citation.chunkId)
+  const highlighted = useRef<HTMLElement>(null)
+  useEffect(() => { if (chunk.data) highlighted.current?.focus() }, [chunk.data])
+  const parts = chunk.data && splitCitation(chunk.data.text, citation.start, citation.end)
+  return <section className="document-drawer-section" aria-labelledby="cited-source-heading">
+    <h3 id="cited-source-heading">Cited passage</h3>
+    {chunk.error || !chunk.data ? <ResourceStatus error={chunk.error} retry={chunk.reload} /> : <>
+      <p>Chunk {chunk.data.position + 1}</p>
+      <ul aria-label="Source locations">{chunk.data.source.locations.map((location, index) =>
+        <li key={index}>{Object.entries(location).map(([field, value]) => field + ' ' + value).join(' · ')}</li>)}</ul>
+      {parts ? <pre className="document-text">{parts[0]}<mark ref={highlighted} tabIndex={-1}
+        aria-label="Cited text">{parts[1]}</mark>{parts[2]}</pre> : <p role="status">The cited text range is unavailable.</p>}
+    </>}
+  </section>
+}
+
+export function DocumentDrawer({ documentId, initialVersion = '', citation, options, settings, close, changed }: {
+  documentId: string; initialVersion?: string; citation?: SourceCitation; options: ScopeOptions; settings?: UploadLimits; close: () => void; changed: () => void
 }) {
   const { request } = useAuth()
   const path = '/documents/' + documentId
@@ -200,7 +219,9 @@ export function DocumentDrawer({ documentId, initialVersion = '', options, setti
                 updated('Retry queued.')
               })}>Retry ingestion</button>}
         </section>}
-        {version?.processing.state === 'ready' && <VersionContent key={version.id} version={version} path={versionPath} />}
+        {version?.processing.state === 'ready' && (citation && version.id === initialVersion
+          ? <CitedSource path={versionPath} citation={citation} />
+          : <VersionContent key={version.id} version={version} path={versionPath} />)}
         {item.data.can_manage && !item.data.archived_at && settings && <section className="document-drawer-section" aria-label="Document changes">
           <h3>Replace file</h3>
           <UploadForm path={path + '/versions'} limits={settings} single onUploaded={() => {

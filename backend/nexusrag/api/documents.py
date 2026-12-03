@@ -190,6 +190,11 @@ def chunks(
     return documents.chunks(db, actor, document_id, version_id, request_id(request), limit, offset)
 
 
+@router.get("/documents/{document_id}/versions/{version_id}/chunks/{chunk_id}")
+def source_chunk(document_id: UUID, version_id: UUID, chunk_id: UUID, request: Request, db: Db, actor: Read) -> ChunkView:
+    return documents.source_chunk(db, actor, document_id, version_id, chunk_id, request_id(request))
+
+
 @router.get("/documents/{document_id}/versions/{version_id}/download")
 def download(document_id: UUID, version_id: UUID, request: Request, db: Db, actor: Read, settings: AuthSettings):
     version = documents.ready_version(db, actor, document_id, version_id, request_id(request))
