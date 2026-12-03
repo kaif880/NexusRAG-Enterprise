@@ -123,7 +123,9 @@ try:
                 connection.execute(text("SELECT 1"))
                 current = set(MigrationContext.configure(connection).get_current_heads())
                 latest = set(ScriptDirectory.from_config(Config("alembic.ini")).get_heads())
-                compatible = current == latest or (not settings.embeddings_enabled and current == {"20261202_0002"})
+                compatible = current in (latest, {"20261202_0003"}) or (
+                    not settings.embeddings_enabled and current == {"20261202_0002"}
+                )
                 vector = not settings.embeddings_enabled or connection.scalar(text(
                     "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')"
                 ))

@@ -41,6 +41,18 @@ def scope_query(model, actor: User):
     )
 
 
+def published_search_filters(actor: User, collection_id=None, document_id=None):
+    predicates = [
+        Document.archived_at.is_(None), IngestionJob.state == "ready",
+        scope_query(Document, actor), scope_query(DocumentCollection, actor),
+    ]
+    if collection_id is not None:
+        predicates.append(Document.collection_id == collection_id)
+    if document_id is not None:
+        predicates.append(Document.id == document_id)
+    return predicates
+
+
 def denied(db: Session, actor: User, request_id: UUID, item_id: UUID):
     record_event(db, request_id, "document_access_denied", "denied", actor_id=actor.id, target_id=item_id)
     db.commit()

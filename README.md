@@ -127,6 +127,16 @@ Set `NEXUSRAG_EMBEDDINGS_ENABLED=true` for the migrated pgvector database. Start
 
 Set `NEXUSRAG_RUN_MODEL_TESTS=1` to include the real model tests after preparing the cache. The retrieval benchmark uses a disposable pgvector database on `NEXUSRAG_TEST_SERVER_URL` and a synthetic corpus. [Evaluation methodology](docs/RETRIEVAL_EVALUATION.md)
 
+## Hybrid retrieval
+
+In **Intelligent Search**, choose **Hybrid** to combine PostgreSQL keyword matches and MiniLM similarity, or **Keyword** for full-text search without the model. Exact **Semantic** search remains the default. All three modes link results to their published source versions. Upgrade a pgvector database to Alembic revision `20261203_0004` to add the GIN full-text index. The retrieval queries can also run on the Phase 4 schema while that index is pending.
+
+Run the Phase 5A comparison on the existing synthetic fixture from the project virtual environment. Set `NEXUSRAG_TEST_SERVER_URL` to a loopback maintenance database with pgvector available. The runner creates and removes its own scratch database.
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\evaluate-retrieval.py --hybrid
+```
+
 ## Local checks
 
 Run from the repository root. Start both servers before running the smoke check.

@@ -1,5 +1,11 @@
 # Architecture decisions
 
+## Phase 5A full-text and hybrid retrieval
+
+Use PostgreSQL English full-text search over existing published chunks and a GIN expression index. Search terms use PostgreSQL lexemes joined with OR, with cover-density ranking for keyword matches. Retrieve one best chunk or passage per version in each channel and fuse ranks with `1 / (60 + rank)`. Each channel contributes up to four times the requested result count, with a floor of 20 candidates. Both channels run in one SQL statement and apply collection, document, publication, archival, and request filters before ranking. Prefer the semantic source where both channels find the same version.
+
+Keep exact semantic search available on its existing API. Keyword search works independently of the model. Reuse the cached MiniLM encoder for the hybrid channel. Cross-encoder reranking requires a separate model and is deferred. The GIN index is an additive migration. The full-text expression also works on the Phase 4 schema while the development and rollback databases retain their revisions.
+
 ## Phase 4 local embedding and exact retrieval
 
 Use the revision-pinned all-MiniLM-L6-v2 checkpoint. A reference check ran with Python 3.13.18, PyTorch `2.15.0+cpu`, Sentence Transformers `6.3.0`, and Transformers `5.25.0`. A cold PyTorch API process exceeded four minutes on the Windows host during integration. The application uses the publisher's pinned CPU ONNX export and applies the checkpoint's mean pooling and L2 normalization. Cache the graph and tokenizer under `.local` and verify their hashes. Track model and preprocessing identity so reindexing can create a new job profile while preserving existing versions and chunks.

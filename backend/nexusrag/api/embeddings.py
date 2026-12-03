@@ -9,7 +9,6 @@ from pydantic import ValidationError
 from sqlalchemy import and_, func, select
 
 from nexusrag.api.dependencies import AuthSettings, Db, request_id, require_permission
-from nexusrag.embeddings.model import EmbeddingFailure, normalize_query
 from nexusrag.embeddings.profile import DIMENSION, MODEL_ID, MODEL_REVISION, PREPROCESSING_VERSION
 from nexusrag.errors import ApiError
 from nexusrag.models.documents import Document, DocumentCollection
@@ -18,12 +17,12 @@ from nexusrag.models.identity import User
 from nexusrag.repositories import document_queries as documents
 from nexusrag.repositories.embedding_queries import database_ready, enqueue_current, profile, search_passages
 from nexusrag.schemas.embeddings import (
-    BackfillReceipt, EmbeddingReadiness, IndexingStats, IndexingStatus, SemanticHit, SemanticQuery, SemanticResults,
+    BackfillReceipt, EmbeddingReadiness, IndexingStats, IndexingStatus, RankedResults, SemanticHit, SemanticQuery,
+    SemanticResults,
 )
 from nexusrag.security.permissions import Permission
 from nexusrag.services.audit import record_event
-from nexusrag.services.authentication import unauthorized
-from nexusrag.services.identity import load_user
+from nexusrag.services.retrieval import current_search_actor, encode_query, normalized_query, ranked_search
 
 router = APIRouter(tags=["Semantic retrieval"])
 Read = Annotated[User, Depends(require_permission(Permission.DOCUMENT_READ))]
@@ -35,6 +34,11 @@ SEARCH_BODY = {"requestBody": {"required": True, "content": {"application/json":
 def require_index(db, settings) -> None:
     if not settings.embeddings_enabled or not database_ready(db):
         raise ApiError(503, "embedding_index_unavailable", "The embedding index is unavailable.")
+
+
+def validate_result_limit(body: SemanticQuery, settings) -> None:
+    if body.top_k > settings.semantic_max_top_k:
+        raise ApiError(422, "invalid_semantic_top_k", "Choose a result count within the configured limit.")
 
 
 @router.get("/semantic/readiness")
@@ -74,23 +78,10 @@ async def search_body(request: Request, _actor: Read) -> SemanticQuery:
 @router.post("/semantic/search", openapi_extra=SEARCH_BODY)
 def search(body: Annotated[SemanticQuery, Depends(search_body)], request: Request, settings: AuthSettings, db: Db, actor: Read) -> SemanticResults:
     require_index(db, settings)
-    if body.top_k > settings.semantic_max_top_k:
-        raise ApiError(422, "invalid_semantic_top_k", "Choose a result count within the configured limit.")
+    validate_result_limit(body, settings)
     start = perf_counter()
-    try:
-        query = normalize_query(body.query)
-        vector = request.app.state.embedding_model.encode([query])[0]
-    except EmbeddingFailure as error:
-        if error.code in {"invalid_semantic_query", "embedding_token_limit", "invalid_embedding_input"}:
-            raise ApiError(422, "invalid_semantic_query", "Enter a query that fits within 256 model tokens.") from None
-        if error.code == "embedding_busy":
-            raise ApiError(503, error.code, "The model is processing another query. Try again shortly.") from None
-        raise ApiError(503, "embedding_model_unavailable", "The local embedding model is unavailable.") from None
-    actor_id = actor.id
-    db.expire_all()
-    actor = load_user(db, actor_id)
-    if actor is None or not actor.is_active:
-        raise unauthorized()
+    vector = encode_query(request.app.state.embedding_model, normalized_query(body.query))
+    actor = current_search_actor(db, actor.id)
     rows = search_passages(db, actor, vector, body.top_k, body.collection_id, body.document_id)
     results = []
     for row in rows:
@@ -98,6 +89,27 @@ def search(body: Annotated[SemanticQuery, Depends(search_body)], request: Reques
         similarity = 1.0 - values.pop("distance")
         results.append(SemanticHit(**values, similarity=max(-1.0, min(1.0, similarity))))
     return SemanticResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
+
+
+@router.post("/hybrid/search", openapi_extra=SEARCH_BODY)
+def hybrid_search(
+    body: Annotated[SemanticQuery, Depends(search_body)], request: Request, settings: AuthSettings, db: Db, actor: Read,
+) -> RankedResults:
+    require_index(db, settings)
+    validate_result_limit(body, settings)
+    start = perf_counter()
+    results = ranked_search(db, actor.id, body, request.app.state.embedding_model)
+    return RankedResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
+
+
+@router.post("/keyword/search", openapi_extra=SEARCH_BODY)
+def keyword_search(
+    body: Annotated[SemanticQuery, Depends(search_body)], settings: AuthSettings, db: Db, actor: Read,
+) -> RankedResults:
+    validate_result_limit(body, settings)
+    start = perf_counter()
+    results = ranked_search(db, actor.id, body)
+    return RankedResults(results=results, latency_ms=round((perf_counter() - start) * 1000, 2))
 
 
 @router.get("/semantic/stats")

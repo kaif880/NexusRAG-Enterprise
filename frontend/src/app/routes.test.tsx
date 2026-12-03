@@ -163,36 +163,47 @@ describe('local preferences', () => {
 })
 
 describe('unavailable services', () => {
-  it('reports unavailable model assets and disables semantic search', async () => {
-    renderApp('/search', appRoutes, { ...admin, request: async <T,>(path: string) => path === '/semantic/readiness'
-      ? { state: 'model_unavailable', max_top_k: 20 } as T : admin.request<T>(path) })
-    expect(await screen.findByText('The local embedding model is unavailable.')).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Search passages' }).disabled).toBe(true)
+  it('uses keyword search when model assets are unavailable', async () => {
+    const called = vi.fn()
+    renderApp('/search', appRoutes, { ...admin, request: async <T,>(path: string) => {
+      called(path)
+      if (path === '/semantic/readiness') return { state: 'model_unavailable', max_top_k: 20 } as T
+      if (path === '/keyword/search') return { results: [], latency_ms: 2 } as T
+      return admin.request<T>(path)
+    } })
+    expect(await screen.findByText('The local embedding model is unavailable. Keyword search is available.')).toBeTruthy()
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Search mode' }).value).toBe('keyword')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search query' }), { target: { value: 'recovery' } })
+    fireEvent.submit(screen.getByRole('form', { name: 'Document search' }))
+    expect(await screen.findByText('No matching passages found')).toBeTruthy()
+    expect(called).toHaveBeenCalledWith('/keyword/search')
   })
 
-  it('shows semantic source locations and links to the returned version', async () => {
+  it('shows hybrid source locations and links to the returned version', async () => {
     const called = vi.fn()
     const request = async <T,>(path: string, options?: RequestOptions) => {
       called(path, options)
       if (path === '/semantic/readiness') return { state: 'available', max_top_k: 20 } as T
-      if (path === '/semantic/search') return { latency_ms: 12, results: [{
-        passage_id: 'passage-1', document_id: 'document-1', version_id: 'version-2', version_number: 2,
+      if (path === '/hybrid/search') return { latency_ms: 12, results: [{
+        document_id: 'document-1', version_id: 'version-2', version_number: 2,
         chunk_position: 0, title: 'Recovery guide', collection: 'Help desk', excerpt: 'Reset password using the recovery portal.',
-        similarity: 0.8, source: { locations: [{ line: 2 }], start: 0, end: 40 },
+        keyword_rank: 1, semantic_rank: 1, rrf_score: 2 / 61, source: { locations: [{ line: 2 }], start: 0, end: 40 },
       }] } as T
       return admin.request<T>(path)
     }
     renderApp('/search', appRoutes, { ...admin, request })
     const search = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Search query' })
-    await waitFor(() => expect(search.disabled).toBe(false))
+    const mode = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Search mode' })
+    await waitFor(() => expect(mode.value).toBe('semantic'))
+    fireEvent.change(mode, { target: { value: 'hybrid' } })
     fireEvent.change(search, { target: { value: 'Reset password' } })
-    fireEvent.submit(screen.getByRole('form', { name: 'Semantic search' }))
+    fireEvent.submit(screen.getByRole('form', { name: 'Document search' }))
     expect(await screen.findByRole('heading', { name: 'Ranked passages' })).toBeTruthy()
     expect(screen.getByText('line 2')).toBeTruthy()
     expect(screen.getByText('Reset password').tagName).toBe('MARK')
     expect(screen.getByRole('link', { name: 'Open source preview' }).getAttribute('href'))
       .toBe('/knowledge-base?document=document-1&version=version-2')
-    expect(called).toHaveBeenCalledWith('/semantic/search', expect.objectContaining({ method: 'POST' }))
+    expect(called).toHaveBeenCalledWith('/hybrid/search', expect.objectContaining({ method: 'POST' }))
   })
 
   it('allows local assistant drafts while Send remains disabled', async () => {

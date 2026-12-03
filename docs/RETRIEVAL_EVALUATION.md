@@ -26,3 +26,17 @@ Windows Python 3.13.18 ran the pinned MiniLM ONNX profile with one inference thr
 | Retrieval median / p95 | 15.649 / 21.372 ms | 18.179 / 29.496 ms |
 
 The HNSW build took 15.396 ms and shared all five ranked neighbors with exact search for this corpus. Index scans were verified for administrator, Engineering, and Finance scopes. Neither run returned a forbidden document or version in the corresponding evaluation cases. The measured quality and latency support using exact search for the current corpus. [Per-query results](RETRIEVAL_EVALUATION_RESULTS.json)
+
+## Phase 5A keyword and hybrid results · 3 December 2026
+
+The Phase 5A run reused the 16-document, 32-query fixture and the cached CPU ONNX model on disposable PostgreSQL 17 with pgvector 0.8.7. It measured keyword and hybrid search on revision `20261203_0004`. The exact semantic figures come from the saved Phase 4 run. Timings describe these local runs on a small corpus.
+
+| Metric | Keyword | Hybrid RRF | Saved exact semantic |
+| --- | ---: | ---: | ---: |
+| Recall@1 | 80% | 84% | 96% |
+| Recall@3 | 96% | 100% | 100% |
+| Recall@5 | 96% | 100% | 100% |
+| MRR@5 | 0.8667 | 0.9200 | 0.9800 |
+| Retrieval median / p95 | 14.360 / 33.264 ms | 53.804 / 165.078 ms | 15.649 / 21.372 ms |
+
+Keyword and hybrid both excluded all forbidden and inactive sources. The UI keeps exact semantic search as the default because it ranked the expected source first more often on this fixture. Hybrid and Keyword are available as explicit choices. [Per-query results](HYBRID_RETRIEVAL_RESULTS.json)

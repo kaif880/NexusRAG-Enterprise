@@ -12,10 +12,12 @@ import type { Readiness, SearchHit, SearchResponse } from './models'
 import './search.css'
 
 const unavailable = {
-  disabled: 'Semantic indexing is disabled in this workspace.',
-  database_unavailable: 'The semantic index is unavailable.',
-  model_unavailable: 'The local embedding model is unavailable.',
+  disabled: 'Semantic indexing is disabled. Keyword search is available.',
+  database_unavailable: 'The semantic index is unavailable. Keyword search is available.',
+  model_unavailable: 'The local embedding model is unavailable. Keyword search is available.',
 }
+
+type SearchMode = 'semantic' | 'hybrid' | 'keyword'
 
 function Excerpt({ excerpt, query }: { excerpt: string; query: string }) {
   const match = excerpt.toLowerCase().indexOf(query.toLowerCase())
@@ -28,10 +30,11 @@ function Result({ hit, query }: { hit: SearchHit; query: string }) {
   return <li className="panel semantic-result">
     <div className="semantic-result-heading">
       <div><h3><Link to={target}>{hit.title}</Link></h3><p>{hit.collection} · Version {hit.version_number} · Chunk {hit.chunk_position + 1}</p></div>
-      <span className="semantic-similarity" title="Cosine similarity is 1 minus cosine distance. It measures vector alignment on a scale from −1 to 1."
-        tabIndex={0} aria-label={`Cosine similarity ${hit.similarity.toFixed(3)} on a scale from minus one to one`}>
+      {hit.similarity === undefined ? <span className="semantic-similarity">
+        {hit.semantic_rank ? (hit.keyword_rank ? 'Keyword and semantic match' : 'Semantic match') : 'Keyword match'}
+      </span> : <span className="semantic-similarity" title="Cosine similarity on a scale from −1 to 1">
         Similarity {hit.similarity.toFixed(3)}
-      </span>
+      </span>}
     </div>
     <Excerpt excerpt={hit.excerpt} query={query} />
     <ul className="semantic-locations" aria-label="Source locations">
@@ -50,20 +53,22 @@ export function SearchPage() {
   const [collection, setCollection] = useState('')
   const [documentId, setDocumentId] = useState('')
   const [documentName, setDocumentName] = useState('')
+  const [selectedMode, setSelectedMode] = useState<SearchMode>('semantic')
   const [results, setResults] = useState<{ data: SearchResponse; query: string }>()
-  const available = readiness.data?.state === 'available' || readiness.data?.state === 'loaded'
+  const semanticAvailable = readiness.data?.state === 'available' || readiness.data?.state === 'loaded'
+  const mode = semanticAvailable ? selectedMode : 'keyword'
   const path = '/documents?limit=100&q=' + encodeURIComponent(documentName) + (collection ? '&collection_id=' + collection : '')
-  const documents = useResource<Page<DocumentRecord>>(available ? path : null)
+  const documents = useResource<Page<DocumentRecord>>(path)
   const { busy, error, run } = useOperation()
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const query = String(data.get('query') ?? '').trim()
-    if (!query || busy || !available) return
+    if (!query || busy) return
     setResults(undefined)
     void run(async () => {
-      const response = await request<SearchResponse>('/semantic/search', {
+      const response = await request<SearchResponse>(`/${mode}/search`, {
         method: 'POST', timeoutMs: 60_000,
         json: { query, top_k: Number(data.get('top_k')), collection_id: collection || null, document_id: documentId || null },
       })
@@ -72,16 +77,23 @@ export function SearchPage() {
   }
 
   return <div className="semantic-page">
-    <PageHeading title="Intelligent Search" description="Search published documents by meaning and open the passages behind each result." />
+    <PageHeading title="Intelligent Search" description="Find published documents by keyword and meaning, then open the matching source." />
     {readiness.error || !readiness.data ? <ResourceStatus error={readiness.error} retry={readiness.reload} /> :
       readiness.data.state in unavailable && <div className="panel semantic-status" role="status">
         <p>{unavailable[readiness.data.state as keyof typeof unavailable]}</p>
         <button type="button" className="button button--secondary" onClick={readiness.reload}>Check model status</button>
       </div>}
-    <form className="panel semantic-form identity-form" aria-label="Semantic search" onSubmit={submit}>
+    <form className="panel semantic-form identity-form" aria-label="Document search" onSubmit={submit}>
       <label>Search query<textarea name="query" required maxLength={1200} rows={3}
-        placeholder="How can a locked-out employee reset their password?" disabled={!available || busy} /></label>
+        placeholder="How can a locked-out employee reset their password?" disabled={busy} /></label>
       <div className="semantic-filters">
+        <label>Search mode<select value={mode} disabled={busy} onChange={(event) => {
+          setSelectedMode(event.target.value as SearchMode); setResults(undefined)
+        }}>
+          <option value="semantic" disabled={!semanticAvailable}>Semantic</option>
+          <option value="hybrid" disabled={!semanticAvailable}>Hybrid</option>
+          <option value="keyword">Keyword</option>
+        </select></label>
         <label>Collection<select value={collection} disabled={busy} onChange={(event) => {
           setCollection(event.target.value); setDocumentId('')
         }}><option value="">All collections</option>{collections.data?.items.map((item) =>
@@ -96,15 +108,15 @@ export function SearchPage() {
             <option key={count} value={count}>{count}</option>)}
         </select></label>
       </div>
-      <button className="button button--primary" type="submit" disabled={!available || busy}><Search size={16} aria-hidden="true" />Search passages</button>
+      <button className="button button--primary" type="submit" disabled={busy}><Search size={16} aria-hidden="true" />Search passages</button>
     </form>
     {busy && <p className="semantic-status" role="status">Searching indexed passages…</p>}
     {error && <p className="form-error semantic-status" role="alert">{error}</p>}
     {results && (results.data.results.length ? <section aria-labelledby="semantic-results">
       <div className="section-heading"><h2 id="semantic-results">Ranked passages</h2>
         <p role="status">{results.data.results.length} passages · {results.data.latency_ms.toLocaleString()} ms</p></div>
-      <ol className="semantic-results">{results.data.results.map((hit) => <Result query={results.query} hit={hit} key={hit.passage_id} />)}</ol>
-    </section> : <div className="panel semantic-status"><EmptyState icon={Search} title="No indexed passages found"
+      <ol className="semantic-results">{results.data.results.map((hit) => <Result query={results.query} hit={hit} key={hit.passage_id ?? hit.version_id} />)}</ol>
+    </section> : <div className="panel semantic-status"><EmptyState icon={Search} title="No matching passages found"
       description="Try another collection or remove a document filter." /></div>)}
   </div>
 }

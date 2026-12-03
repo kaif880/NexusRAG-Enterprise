@@ -30,6 +30,7 @@ from nexusrag.models.documents import Document, DocumentChunk, DocumentCollectio
 from nexusrag.models.identity import Department
 from nexusrag.repositories.database import Database
 from nexusrag.repositories.embedding_queries import ranking_statement, search_passages
+from nexusrag.repositories.hybrid_queries import search_hybrid, search_keyword
 from nexusrag.schemas.identity import UserCreate
 from nexusrag.security.permissions import RoleCode
 from nexusrag.services.identity import create_user, load_user
@@ -124,7 +125,12 @@ def rankings(db, actors, prepared, mode):
                     raise RuntimeError("The measured approximate query did not use its HNSW index.")
                 checked.add(scope)
         start = perf_counter()
-        hits = search_passages(db, actor, vector, 5, approximate=approximate)
+        if mode == "keyword":
+            hits = search_keyword(db, actor, normalize_query(case["query"]), 5)
+        elif mode == "hybrid":
+            hits = search_hybrid(db, actor, normalize_query(case["query"]), vector, 5)
+        else:
+            hits = search_passages(db, actor, vector, 5, approximate=approximate)
         durations.append((perf_counter() - start) * 1000)
         found = [f'{row["title"]}@{row["version_number"]}' for row in hits]
         if set(found) & set(case.get("forbidden", [])):
@@ -133,8 +139,8 @@ def rankings(db, actors, prepared, mode):
         if relevant:
             positive.append((relevant, found))
         rows.append({"category": case["category"], "query": case["query"], "ranked": found,
-                     "best_similarity": round(1 - hits[0]["distance"], 4) if hits else None,
-                     "search_ms": round(encode_ms + durations[-1], 3)})
+                     "best_similarity": round(1 - hits[0]["distance"], 4) if hits and "distance" in hits[0] else None,
+                     "search_ms": round((0 if mode == "keyword" else encode_ms) + durations[-1], 3)})
     summary = {f"recall_at_{k}": round(statistics.mean(len(relevant & set(found[:k])) / len(relevant)
                                                    for relevant, found in positive), 4) for k in (1, 3, 5)}
     summary["mrr_at_5"] = round(statistics.mean(next((1 / rank for rank, label in enumerate(found, 1) if label in relevant), 0)
@@ -145,7 +151,7 @@ def rankings(db, actors, prepared, mode):
     return summary, rows
 
 
-def evaluate(database, model, configuration):
+def evaluate(database, model, configuration, *, hybrid=False):
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
     worker = EmbeddingWorker(database, configuration, model)
     actors = seed(database, configuration, worker, fixture["documents"])
@@ -157,6 +163,13 @@ def evaluate(database, model, configuration):
     with database.sessions() as db:
         counts = db.execute(text("SELECT (SELECT count(*) FROM documents), (SELECT count(*) FROM embedding_passages)")).one()
         version = db.scalar(text("SELECT extversion FROM pg_extension WHERE extname='vector'"))
+        if hybrid:
+            keyword, keyword_rows = rankings(db, actors, prepared, "keyword")
+            combined, combined_rows = rankings(db, actors, prepared, "hybrid")
+            return {"model": MODEL_ID, "revision": MODEL_REVISION, "preprocessing": PREPROCESSING_VERSION,
+                    "document_count": counts[0], "passage_count": counts[1], "pgvector_version": version,
+                    "query_count": len(prepared), "keyword": keyword, "hybrid": combined,
+                    "queries": [{"keyword": a, "hybrid": b} for a, b in zip(keyword_rows, combined_rows, strict=True)]}
         exact, exact_rows = rankings(db, actors, prepared, "exact")
     started = perf_counter()
     with database.engine.begin() as connection:
@@ -178,6 +191,7 @@ def evaluate(database, model, configuration):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--hybrid", action="store_true", help="Measure keyword and hybrid without rerunning Phase 4.")
     args = parser.parse_args()
     server = make_url(os.environ["NEXUSRAG_TEST_SERVER_URL"])
     if (server.drivername != "postgresql+psycopg" or server.host not in {"127.0.0.1", "localhost", "::1"}
@@ -196,7 +210,7 @@ def main():
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
         settings = Settings(_env_file=None, embeddings_enabled=True)
-        report = evaluate(database, EmbeddingModel(settings), settings)
+        report = evaluate(database, EmbeddingModel(settings), settings, hybrid=args.hybrid)
         if args.output:
             args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(json.dumps({key: value for key, value in report.items() if key != "queries"}, indent=2))

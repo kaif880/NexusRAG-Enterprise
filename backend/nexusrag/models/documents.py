@@ -3,12 +3,19 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String,
-    Text, UniqueConstraint, Uuid, false, func,
+    Text, UniqueConstraint, Uuid, false, func, literal_column,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import text as sql_text
 
 from nexusrag.models.identity import Base
+
+SEARCH_LANGUAGE = literal_column("'english'::regconfig")
+
+
+def chunk_search_vector(value):
+    return func.to_tsvector(SEARCH_LANGUAGE, value)
 
 
 class Scoped:
@@ -93,6 +100,7 @@ class DocumentChunk(Base):
         UniqueConstraint("version_id", "position", name="uq_document_chunk_order"),
         UniqueConstraint("version_id", "id", name="uq_document_chunk_version_id"),
         CheckConstraint("position >= 0 AND length(text) > 0", name="ck_document_chunk_bounds"),
+        Index("ix_document_chunks_search", sql_text("to_tsvector('english'::regconfig, text)"), postgresql_using="gin"),
     )
 
 

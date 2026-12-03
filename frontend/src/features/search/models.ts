@@ -24,7 +24,7 @@ export interface Readiness {
 }
 
 export interface SearchHit {
-  passage_id: string
+  passage_id?: string
   document_id: string
   title: string
   collection: string
@@ -32,7 +32,10 @@ export interface SearchHit {
   version_number: number
   chunk_position: number
   excerpt: string
-  similarity: number
+  keyword_rank?: number | null
+  semantic_rank?: number | null
+  rrf_score?: number | null
+  similarity?: number
   source: DocumentChunk['source']
 }
 

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from nexusrag.embeddings.profile import DIMENSION, MODEL_ID, MODEL_REVISION, PREPROCESSING_VERSION
 from nexusrag.models.documents import Document, DocumentChunk, DocumentCollection, DocumentVersion, IngestionJob
 from nexusrag.models.embeddings import EmbeddingJob, EmbeddingPassage
-from nexusrag.repositories.document_queries import scope_query
+from nexusrag.repositories.document_queries import published_search_filters
 
 
 def profile():
@@ -40,15 +40,10 @@ def enqueue_current(db: Session, limit: int) -> int:
     return len(db.scalars(statement).all())
 
 
-def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None, *, approximate=False):
+def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None, *, approximate=False, per_version=False):
     filters = [
-        Document.archived_at.is_(None), EmbeddingJob.state == "ready", IngestionJob.state == "ready",
-        scope_query(Document, actor), scope_query(DocumentCollection, actor), *profile(),
+        *published_search_filters(actor, collection_id, document_id), EmbeddingJob.state == "ready", *profile(),
     ]
-    if collection_id is not None:
-        filters.append(Document.collection_id == collection_id)
-    if document_id is not None:
-        filters.append(Document.id == document_id)
     candidates = select(
         EmbeddingPassage.id.label("passage_id"), Document.id.label("document_id"), Document.title,
         Document.collection_id, DocumentCollection.name.label("collection"), DocumentVersion.id.label("version_id"),
@@ -79,7 +74,13 @@ def ranking_statement(actor, vector, top_k, collection_id=None, document_id=None
     authorized = candidates.add_columns(EmbeddingPassage.embedding).cte("authorized_passages").prefix_with("MATERIALIZED")
     distance = authorized.c.embedding.cosine_distance(vector).label("distance")
     public_columns = [column for column in authorized.c if column.key != "embedding"]
-    return select(*public_columns, distance).order_by(distance, authorized.c.passage_id).limit(top_k)
+    ranked = select(*public_columns, distance)
+    if per_version:
+        best = ranked.distinct(authorized.c.version_id).order_by(
+            authorized.c.version_id, distance, authorized.c.passage_id,
+        ).subquery()
+        return select(best).order_by(best.c.distance, best.c.passage_id).limit(top_k)
+    return ranked.order_by(distance, authorized.c.passage_id).limit(top_k)
 
 
 def search_passages(db, actor, vector, top_k, collection_id=None, document_id=None, *, approximate=False):

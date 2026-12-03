@@ -1,5 +1,11 @@
 # Architecture
 
+## Phase 5A hybrid retrieval
+
+`POST /api/v1/hybrid/search` ranks published chunk text with PostgreSQL full-text search and combines it with the exact MiniLM cosine ranking. `POST /api/v1/keyword/search` uses the full-text channel on its own. Both accept the same query, collection, document, and result-count fields as the semantic endpoint.
+
+Both channel queries check collection and document access, current publication, successful ingestion, and archival before selecting candidates. One chunk or semantic passage represents each version in each channel. Reciprocal rank fusion combines channel ranks by version. Hybrid responses include the contributing ranks and source document, version, chunk, offsets, and locations. Previews and original downloads perform their own authorization checks.
+
 ## Phase 4 semantic retrieval
 
 ```mermaid

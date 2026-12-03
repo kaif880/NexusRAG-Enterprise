@@ -1,8 +1,16 @@
 # Project status
 
-**Phase 4 active on the local pgvector development database · 3 December 2026**
+**Phase 5A verified on the live pgvector database · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 5A hybrid retrieval
+
+The Phase 4 baseline is committed locally as `df25d26`. Phase 5A adds PostgreSQL full-text search, reciprocal rank fusion with exact MiniLM search, and Keyword and Hybrid choices in Intelligent Search. The saved exact semantic result ranked first more often, so Semantic remains the default. Search preserves collection and document permissions, current version checks, and version-specific source links. A separate cross-encoder model was deferred.
+
+The targeted backend run passed **11 tests**, including Alembic upgrade, downgrade and metadata parity, keyword coverage, published versions, and collection and document permissions. All **36 frontend tests**, ESLint, TypeScript, and the production build passed. Managed startup and smoke passed on isolated API and frontend ports `18082` and `15175`. Keyword and hybrid returned zero forbidden or inactive sources on the 32-query fixture. [Measured results](RETRIEVAL_EVALUATION.md#phase-5a-keyword-and-hybrid-results--3-december-2026)
+
+The active database on `55433` advanced to `20261203_0004` after the original backup checksum and a fresh protected pre-migration dump were verified. The GIN index is valid and the document chunk fingerprint stayed identical. An authenticated hybrid paraphrase against the live database returned the expected published version at rank one and opened its preview. Verification rows were rolled back. The rollback database on `55432` was preserved.
 
 ## Phase 4 implementation and verification
 

@@ -13,8 +13,7 @@ class SemanticQuery(Input):
     document_id: UUID | None = None
 
 
-class SemanticHit(BaseModel):
-    passage_id: UUID
+class SourceHit(BaseModel):
     document_id: UUID
     collection_id: UUID
     collection: str
@@ -23,16 +22,31 @@ class SemanticHit(BaseModel):
     version_number: int
     chunk_id: UUID
     chunk_position: int
-    passage_position: int
     start_offset: int
     end_offset: int
     source: dict
     excerpt: str
+
+
+class SemanticHit(SourceHit):
+    passage_id: UUID
+    passage_position: int
     similarity: float
 
 
 class SemanticResults(BaseModel):
     results: list[SemanticHit]
+    latency_ms: float
+
+
+class RankedHit(SourceHit):
+    keyword_rank: int | None = None
+    semantic_rank: int | None = None
+    rrf_score: float | None = None
+
+
+class RankedResults(BaseModel):
+    results: list[RankedHit]
     latency_ms: float
 
 
