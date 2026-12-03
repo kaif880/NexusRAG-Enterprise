@@ -6,6 +6,7 @@ import { AssistantPage } from '../features/assistant/AssistantPage'
 import { AccessDenied, AuthGate, LoginPage } from '../features/auth/AccessPages'
 import { useAuth } from '../features/auth/auth'
 import { IncidentsPage } from '../features/incidents/IncidentsPage'
+import { ApprovalsPage } from '../features/incidents/ApprovalsPage'
 import { AuditPage } from '../features/identity/AuditPage'
 import { DepartmentsPage } from '../features/identity/DepartmentsPage'
 import { ProfilePage } from '../features/identity/ProfilePage'
@@ -32,6 +33,7 @@ const readyPages = {
   profile: ProfilePage,
   workflows: WorkflowsPage,
   incidents: IncidentsPage,
+  approvals: ApprovalsPage,
 }
 
 function ModulePage({ module }: { module: AppModule }) {

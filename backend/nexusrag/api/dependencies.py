@@ -17,6 +17,7 @@ from nexusrag.services.authentication import unauthorized, user_for_session
 from nexusrag.services.identity import load_user, lock_admin_changes
 
 bearer = HTTPBearer(auto_error=False)
+Credentials = Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]
 
 
 def get_settings(request: Request) -> Settings:
@@ -54,7 +55,7 @@ def require_cookie_origin(request: Request, settings: AuthSettings, db: Db) -> N
 
 def get_current_user(
     settings: AuthSettings, db: Db,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer)],
+    credentials: Credentials,
 ) -> User:
     decoded = read_access_token(settings, credentials.credentials) if credentials else None
     if decoded is None:

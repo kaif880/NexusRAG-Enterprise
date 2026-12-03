@@ -61,7 +61,7 @@ class IncidentEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("action IN ('created', 'assigned', 'classified', 'transitioned')",
+        CheckConstraint("action IN ('created','assigned','classified','transitioned','plan_recorded')",
                         name="ck_incident_events_action"),
         CheckConstraint("resolution IS NULL OR length(btrim(resolution)) BETWEEN 1 AND 2000",
                         name="ck_incident_events_resolution"),

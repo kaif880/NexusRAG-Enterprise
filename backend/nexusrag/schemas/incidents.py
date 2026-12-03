@@ -80,7 +80,7 @@ class IncidentHistory(BaseModel):
     id: int
     actor_name: str
     request_id: UUID
-    action: Literal["created", "assigned", "classified", "transitioned"]
+    action: Literal["created", "assigned", "classified", "transitioned", "plan_recorded"]
     changes: dict[str, tuple[str | None, str | None]]
     resolution: str | None
     created_at: datetime

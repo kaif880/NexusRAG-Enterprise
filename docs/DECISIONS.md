@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 8A approval execution
+
+Limit Phase 8A execution to a ticket history record. Sign the intent and decision separately in the API, and bind them to the actor, evidence, version, expiry, and exact server catalog template. Use the existing identity advisory lock, proposal and ticket locks, and locks on cited documents and collections. Commit the history record, resulting version, terminal state, and audit event together. This keeps execution idempotent without introducing a background worker or an MCP write surface.
+
 ## Phase 7C proposal boundary
 
 Use typed, proposal-only catalog actions. Accept exact directives from authorized published knowledge and require a matching cited hypothesis. Historical resolutions may support a hypothesis. The model selects from eligible actions using the existing generation call, and the service supplies the steps and risk. The response is a review artifact with an incident ID and version. Human approval and execution remain outside this phase.

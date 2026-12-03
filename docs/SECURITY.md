@@ -1,5 +1,11 @@
 # Security
 
+## Phase 8A write boundary
+
+The approval service uses direct scoped database reads and never invokes the model or MCP while reviewing or executing. The parent API alone signs proposal receipts after investigation evidence is independently verified. The signing keys for bearer credentials, proposal receipts, and decision seals have separate purposes. The browser submits a receipt without supplying editable action parameters. The approval migration guards immutable stored fields and valid transitions. Only the same distinct reviewer who approved a proposal can record its plan, and current scope and permissions are checked again.
+
+The MCP catalog and agent stay read-only. MCP output cannot authorize a write or supply a decision seal. The remaining same-OS-user trust boundary, shared database credentials, and SDK buffering before frame validation still matter for worker compromise or denial of service. OS isolation and independently restricted worker database credentials remain open.
+
 ## Phase 7C recommendation validation
 
 Resolution proposals require an exact catalog directive and source ID from the currently authorized published material supplied to the model. The response schema rejects unknown actions, command fields, and attempts to override server-controlled proposal fields. The server interprets catalog directives as evidence for review and assigns baseline risk and safeguards. A reviewer still needs to confirm the recommendation applies to the affected system. The existing scope and freshness checks apply before and after generation.

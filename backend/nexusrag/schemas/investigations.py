@@ -94,6 +94,7 @@ class ResolutionRecommendation(ProposedResolution):
     prerequisites: tuple[str, ...]
     verification: tuple[str, ...]
     rollback: str | None
+    review_receipt: str | None = None
 
 
 class InvestigationHypothesis(ProposedCause):

@@ -1,5 +1,13 @@
 # Architecture
 
+## Phase 8A ticket approvals
+
+The authenticated investigation API issues a short-lived, requester-bound receipt for each eligible recommendation. The approval API persists the signed intent and its evidence digests. A distinct administrator reviews the proposal in the Approvals queue. Administrators assigned to a department review there, while unassigned administrators have organization-wide review scope. Engineers can submit and see their own proposals within their department.
+
+Pending proposals can be approved, rejected, or expire. Approved proposals can be recorded, fail validation, or expire. Terminal states have no outgoing transitions. The queue shows elapsed proposals as expired immediately. A later decision, execution attempt, or renewal records that state and its audit event. One live proposal is allowed per requester, ticket version, and recommendation. A fresh receipt can replace a terminal proposal, while replaying its original receipt returns the original result.
+
+The only execution operation adds a reviewed plan record to ticket history and increments the version. The underlying recommendation stays a manual plan. Execution locks the proposal, ticket, and cited document and collection rows. It rechecks the signed decision, requester and reviewer permissions, source digests, catalog risk, ticket version, and expiry before recording the plan and audit event in one transaction. Retries return the stored outcome.
+
 ## Phase 7C resolution recommendations
 
 The existing investigation request returns prioritized resolution proposals alongside the ticket record, source evidence, and hypotheses. The API computes eligible proposals from exact `Resolution action: <action>` lines in authorized published knowledge excerpts. Supported identifiers are `refresh_client_session`, `restore_approved_configuration`, and `restore_known_good_release`. Runbook authors add a directive on its own line with the relevant applicability context nearby.

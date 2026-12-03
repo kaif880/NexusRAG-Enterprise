@@ -19,7 +19,7 @@ const admin: AuthContextValue = {
     department_id: null, department_name: null, roles: ['admin'],
     permissions: ['workspace:access', 'it:workspace', 'administration:preview', 'audit:read',
       'users:manage', 'roles:assign', 'departments:manage', 'documents:read', 'documents:manage', 'documents:permissions',
-      'incidents:read', 'incidents:write'],
+      'incidents:read', 'incidents:write', 'approvals:request', 'approvals:decide'],
   } },
   retry: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), refreshProfile: vi.fn(),
   request: async <T,>(path: string) => {
@@ -105,6 +105,33 @@ describe('route composition', () => {
 })
 
 describe('incident tickets', () => {
+  it('requires an explicit execution click after the approval decision', async () => {
+    const id = '00000000-0000-4000-8000-000000000081'
+    let state = 'pending'
+    const calls = vi.fn()
+    const view = () => ({
+      id, ticket_id: 'INC-000001', incident_id: id, recommendation: 'refresh_client_session', risk: 'low',
+      state, outcome: state === 'executed' ? 'plan_recorded' : null, expires_at: '2027-01-01T00:00:00Z',
+      incident_version: 1, step: 'Review the affected session.', prerequisites: [], verification: [],
+      evidence: [], evidence_current: true,
+      available_actions: state === 'pending' ? ['approve', 'reject'] : state === 'approved' ? ['execute'] : [],
+    })
+    const request = async <T,>(path: string) => {
+      if (path.endsWith('/approve')) { calls('approve'); state = 'approved' }
+      if (path.endsWith('/execute')) { calls('execute'); state = 'executed' }
+      if (path.startsWith('/approvals?')) return { items: [view()], offset: 0, limit: 20, total: 1 } as T
+      if (path.startsWith('/approvals/')) return view() as T
+      return admin.request<T>(path)
+    }
+    renderApp('/approvals?proposal=' + id, appRoutes, { ...admin, request })
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve plan' }))
+    const record = await screen.findByRole('button', { name: 'Record approved plan' }, { timeout: 5000 })
+    expect(calls.mock.calls).toEqual([['approve']])
+    fireEvent.click(record)
+    expect(await screen.findByText('The approved plan was recorded in ticket history.', {}, { timeout: 5000 })).toBeTruthy()
+    expect(calls.mock.calls).toEqual([['approve'], ['execute']])
+  })
+
   it('searches, opens a ticket and updates status with the current version', async () => {
     const ticket = {
       id: '00000000-0000-4000-8000-000000000071', ticket_id: 'INC-000001', kind: 'incident', title: 'Office network', status: 'open',

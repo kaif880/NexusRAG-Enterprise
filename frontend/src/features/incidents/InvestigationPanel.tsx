@@ -23,6 +23,7 @@ type Report = {
     action: string; priority: number; risk: 'low' | 'moderate' | 'high'; step: string
     prerequisites: string[]; verification: string[]; rollback: string | null
     evidence_id: number; quote: string
+    review_receipt?: string | null
   }>
 }
 type State = { kind: 'idle' | 'pending' | 'cancelled' } |
@@ -113,6 +114,7 @@ function InvestigationReport({ data }: { data: Report }) {
         <p><strong>Verification</strong></p>
         <ul>{item.verification.map(text => <li key={text}>{text}</li>)}</ul>
         {item.rollback && <p><strong>Rollback</strong> · {item.rollback}</p>}
+        {item.review_receipt && <SubmitForReview receipt={item.review_receipt} />}
       </li>)}</ol>
     </> : <p>{data.status === 'analysis_unavailable' ? 'Local analysis is required to assess possible actions.'
       : 'The available evidence does not support a resolution recommendation.'}</p>}
@@ -132,4 +134,35 @@ function InvestigationReport({ data }: { data: Report }) {
       </li>)}</ul>
     </>}
   </div>
+}
+
+function SubmitForReview({ receipt }: { receipt: string }) {
+  const { request, state } = useAuth()
+  const [pending, setPending] = useState(false)
+  const [proposal, setProposal] = useState('')
+  const [error, setError] = useState('')
+  const inFlight = useRef(false)
+  if (state.kind !== 'authenticated' || !state.user.permissions.includes('approvals:request')) return null
+  async function submit() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(true)
+    setError('')
+    try {
+      const result = await request<{ id: string }>('/approvals', { method: 'POST', json: { receipt } })
+      setProposal(result.id)
+    } catch (error) {
+      setError(errorMessage(error, 'Could not submit the proposal.'))
+    } finally {
+      inFlight.current = false
+      setPending(false)
+    }
+  }
+  return <>
+    {proposal ? <Link to={'/approvals?' + new URLSearchParams({ proposal })}>Open approval request</Link> :
+      <button type="button" className="button button--secondary" disabled={pending} onClick={() => void submit()}>
+        {pending ? 'Submitting…' : 'Submit for approval'}
+      </button>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </>
 }

@@ -14,7 +14,8 @@ const endpoint = '/incidents'
 const ticketKey = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const pageSize = 20
 const date = (value: string) => new Date(value).toLocaleString()
-const names = { created: 'Created', assigned: 'Assignment changed', classified: 'Classification changed', transitioned: 'Status changed' }
+const names = { created: 'Created', assigned: 'Assignment changed', classified: 'Classification changed',
+  transitioned: 'Status changed', plan_recorded: 'Approved plan recorded' }
 
 function useTicketResource<T>(path: string, revision = 0): { data?: T; error?: string } {
   const { request } = useAuth()
@@ -212,10 +213,10 @@ function TicketPanel({ id, revision, canWrite, onSaved, reload }: {
         <small>Updated {date(item.updated_at)}</small>
       </div>
       {canWrite && item.status !== 'closed' &&
-        <TicketActions key={item.version} item={item} path={path} onSaved={(updated) => {
+        <TicketActions key={`actions-${item.version}`} item={item} path={path} onSaved={(updated) => {
           setOffset(0); onSaved(updated)
         }} reload={reload} />}
-      {canInvestigate && <InvestigationPanel key={item.version} incidentId={id} />}
+      {canInvestigate && <InvestigationPanel key={`investigation-${item.version}`} incidentId={id} />}
       <div className="panel-heading"><h3>Ticket history</h3></div>
       <TicketResource result={history}>{(page) => <>
         <ol className="ticket-history">{page.items.map((entry) => <li key={entry.id}>

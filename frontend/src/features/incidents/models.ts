@@ -29,7 +29,7 @@ export type HistoryEntry = {
   id: number
   actor_name: string
   request_id: string
-  action: 'created' | 'assigned' | 'classified' | 'transitioned'
+  action: 'created' | 'assigned' | 'classified' | 'transitioned' | 'plan_recorded'
   changes: Record<string, [string | null, string | null]>
   resolution: string | null
   created_at: string

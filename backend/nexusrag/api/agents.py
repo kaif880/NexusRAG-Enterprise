@@ -1,12 +1,11 @@
 from typing import Annotated
 
 from anyio import fail_after
-from fastapi import APIRouter, Depends, Request, Security
-from fastapi.security import HTTPAuthorizationCredentials
+from fastapi import APIRouter, Depends, Request
 from pydantic import SecretStr, ValidationError
 from starlette.requests import ClientDisconnect
 
-from nexusrag.api.dependencies import AuthSettings, bearer, get_current_user, request_id
+from nexusrag.api.dependencies import AuthSettings, Credentials, get_current_user, request_id
 from nexusrag.api.execution import while_connected
 from nexusrag.errors import ApiError
 from nexusrag.mcp_client import LocalMcpClient
@@ -14,11 +13,11 @@ from nexusrag.schemas.agents import AgentEvent, AgentRequest, AgentResponse
 from nexusrag.schemas.mcp import LocalBinding
 from nexusrag.security.credentials import read_access_token
 from nexusrag.services.agent_tools import AgentTools
+from nexusrag.services.approval_evidence import attach_receipts
 from nexusrag.services.agents import run_agent
 from nexusrag.services.authentication import unauthorized
 
 router = APIRouter(prefix="/agents", tags=["Read-only agents"])
-Credentials = Annotated[HTTPAuthorizationCredentials | None, Security(bearer)]
 AGENT_BODY = {"requestBody": {"required": True, "content": {"application/json": {"schema": AgentRequest.model_json_schema()}}}}
 
 
@@ -74,7 +73,10 @@ async def run(
             request_id=correlation, model=state.embedding_model, provider=state.answer_provider,
             embeddings_enabled=settings.embeddings_enabled, mcp=mcp,
         )
-        return await while_connected(
+        response = await while_connected(
             request, lambda: run_agent(body, tools, settings.agent_timeout_seconds, mcp_events=mcp_events),
             ApiError(499, "agent_cancelled", "The agent request was cancelled."),
         )
+    if response.result.action == "investigate":
+        attach_receipts(settings, user_id, response.result.data)
+    return response

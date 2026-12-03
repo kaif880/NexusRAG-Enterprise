@@ -100,6 +100,8 @@ def test_investigation_real_mcp_scope_grounding_and_revocation(document_app):
     citation = next(e["source"] for e in report["evidence"] if e["id"] == recommendation["evidence_id"])
     assert citation["document_id"] == public.rsplit("/", 1)[-1] and recommendation["quote"] in citation["excerpt"]
     assert client.get(f"{INCIDENTS}/{target}", headers=engineer).json()["version"] == 1
+    submitted = client.post(BASE + "/approvals", headers=engineer, json={"receipt": recommendation["review_receipt"]})
+    assert submitted.status_code == 200 and submitted.json()["state"] == "pending"
     with ingestion.database.sessions() as db:
         events = db.scalars(select(AuditEvent).where(AuditEvent.request_id == UUID(data["request_id"]))).all()
         assert {item.action for item in events} == {f"mcp_{name}" for name in TOOL_ORDER}

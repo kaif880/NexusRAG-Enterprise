@@ -31,8 +31,7 @@ export const modules = [
   { id: 'workflows', path: '/workflows', title: 'AI Workflows', section: 'Workspace', icon: Workflow,
     summary: 'Run read-only retrieval and grounded answer workflows.', accent: 'blue' },
   { id: 'approvals', path: '/approvals', title: 'Approvals', section: 'Workspace', icon: ClipboardCheck,
-    summary: 'Review proposed actions before they change operational data.', accent: 'teal',
-    capabilities: ['Approval queue', 'Evidence and proposed changes', 'Decision history'] },
+    summary: 'Review resolution plans and track approval outcomes.', accent: 'teal' },
   { id: 'evaluation', path: '/evaluation', title: 'AI Evaluation', section: 'Administration', icon: FlaskConical,
     summary: 'Assess retrieval relevance, answer quality, and citation accuracy.',
     capabilities: ['Evaluation datasets', 'Grounding and citation checks', 'Evaluation run comparisons'] },
@@ -57,7 +56,7 @@ export type ModuleId = AppModule['id']
 const modulePermissions: Partial<Record<ModuleId, string>> = {
   knowledge: 'documents:read',
   search: 'documents:read',
-  incidents: 'incidents:read', workflows: 'it:workspace', approvals: 'it:workspace',
+  incidents: 'incidents:read', workflows: 'it:workspace', approvals: 'approvals:request',
   evaluation: 'administration:preview', observability: 'administration:preview',
   security: 'audit:read', users: 'users:manage', departments: 'departments:manage',
 }

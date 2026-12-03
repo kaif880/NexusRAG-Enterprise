@@ -42,7 +42,7 @@ def search_scope(actor, filters):
 
 def find_incident(db, actor, incident_id, *, lock=False):
     query = select(Incident).where(Incident.id == incident_id, department_scope(actor, Incident.department_id))
-    return db.scalar(query.with_for_update() if lock else query)
+    return db.scalar(query.with_for_update().execution_options(populate_existing=True) if lock else query)
 
 
 def similar_resolved_incidents(db, actor, anchor):

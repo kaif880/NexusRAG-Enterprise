@@ -1,8 +1,20 @@
 # Project status
 
-**Phase 7C evidence-backed resolution recommendations on Windows · 3 December 2026**
+**Phase 8A human approvals on Windows · 3 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 8A human approvals
+
+Started from `d4f8d69`. The investigation API supplies signed, expiring receipts. The Approvals queue supports separate submission, review, rejection, and explicit recording of an approved plan. The only ticket write records the plan in history and advances the ticket version. Distinct people, current scope, evidence, risk, version, and expiry are checked before recording.
+
+The focused backend suite passed **18 tests**, including the two migration revisions and empty-schema downgrade and upgrade, populated downgrade protection, immutable parameters, authorization and separation, replay and concurrency, expiry, stale versions, source revocation, and real-MCP receipt submission. Chrome reviewed an API-submitted synthetic proposal, approved it, recorded the plan, and opened the ticket history at 390 px. One history record was written and the ticket stayed open. The local health and CORS smoke check passed.
+
+A separate fault-injection test verified that an audit-write failure leaves the proposal approved, the ticket version unchanged, and no partial history record. Retrying recorded the plan successfully. All **37 frontend tests** passed, with lint, typecheck, and the production build.
+
+Port 55433 advanced through `20261203_0006` to `20261203_0007`. The previous protected archives and new pre-migration custom backups were checked before application. The resulting approval tables, partial intent index, and pgvector installation were verified.
+
+The MCP tool catalog remains read-only. The approval path validates signed artifacts against current records without calling the worker. Same-OS-user isolation, independently restricted MCP database credentials, and a pre-parse stdio frame limit remain open, along with Linux and hosted CI verification. [Approval security](SECURITY.md#phase-8a-write-boundary)
 
 ## Phase 7C evidence-backed resolution recommendations
 

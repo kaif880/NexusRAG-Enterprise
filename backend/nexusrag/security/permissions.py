@@ -21,13 +21,15 @@ class Permission(StrEnum):
     EMBEDDINGS_MANAGE = "embeddings:manage"
     INCIDENT_READ = "incidents:read"
     INCIDENT_WRITE = "incidents:write"
+    APPROVAL_REQUEST = "approvals:request"
+    APPROVAL_DECIDE = "approvals:decide"
 
 
 ROLE_PERMISSIONS = {
     RoleCode.EMPLOYEE: frozenset({Permission.WORKSPACE_ACCESS, Permission.DOCUMENT_READ}),
     RoleCode.IT_ENGINEER: frozenset({
         Permission.WORKSPACE_ACCESS, Permission.IT_WORKSPACE, Permission.DOCUMENT_READ, Permission.DOCUMENT_MANAGE,
-        Permission.INCIDENT_READ, Permission.INCIDENT_WRITE,
+        Permission.INCIDENT_READ, Permission.INCIDENT_WRITE, Permission.APPROVAL_REQUEST,
     }),
     RoleCode.ADMIN: frozenset(Permission),
 }
