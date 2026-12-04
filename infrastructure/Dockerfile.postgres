@@ -1,0 +1,7 @@
+FROM pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+
+USER root
+RUN apt-get update && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* /usr/local/bin/gosu \
+    && install -d -o postgres -g postgres -m 0700 /var/lib/postgresql/data
+USER postgres

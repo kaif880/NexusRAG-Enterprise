@@ -3,8 +3,11 @@ FROM python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f72
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 WORKDIR /app/backend
 COPY backend/requirements.txt backend/requirements-embeddings.txt /tmp/dependencies/
-RUN python -m pip install --no-cache-dir -r /tmp/dependencies/requirements-embeddings.txt \
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir -r /tmp/dependencies/requirements-embeddings.txt \
     && python -m pip check \
+    && python -m pip uninstall -y setuptools wheel pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip \
     && groupadd --gid 10001 nexusrag \
     && useradd --uid 10001 --gid 10001 --no-create-home nexusrag \
     && install -d -o nexusrag -g nexusrag -m 0700 /app/.local/document-storage \

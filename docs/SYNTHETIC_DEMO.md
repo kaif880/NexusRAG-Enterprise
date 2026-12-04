@@ -2,6 +2,8 @@
 
 Use an isolated local NexusRAG workspace with test-only accounts, a PostgreSQL database at the current migration, a dedicated scoped MCP login, and the existing MiniLM cache. The application needs an administrator to review proposals and an IT engineer assigned to a demo department to request them. Use separate browser sessions. Existing development databases and backups can stay in place. Keep all sample records synthetic. [Setup and service checks](../README.md#run-on-windows-powershell) · [MCP provisioning](../infrastructure/README.md#provision-the-mcp-login)
 
+The Linux Compose setup can host the same walkthrough. Enable its semantic profile only with the existing MiniLM cache. Start with the deterministic commands below when local generation is unavailable. [Compose setup](DEPLOYMENT.md#install-and-start)
+
 ## Walk through the workspace
 
 1. As the demo administrator, create an organization-visible collection named **Synthetic Gateway Runbooks**. In Knowledge Base, upload a UTF-8 file named `synthetic-gateway.txt` with this content:

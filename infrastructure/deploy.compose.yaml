@@ -33,7 +33,8 @@ x-models: &models
 
 services:
   postgres:
-    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    image: nexusrag-postgres:local
+    build: {context: .., dockerfile: infrastructure/Dockerfile.postgres}
     command: [postgres, -c, listen_addresses=127.0.0.1, -c, shared_buffers=32MB, -c, max_connections=40]
     environment:
       POSTGRES_DB: nexusrag

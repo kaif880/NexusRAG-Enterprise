@@ -12,6 +12,7 @@ python3 infrastructure/create_deployment_secrets.py .local/deploy-secrets
 cp infrastructure/deploy.env.example .local/deploy.env
 dc() { docker compose -p nexusrag-deploy --env-file .local/deploy.env -f infrastructure/deploy.compose.yaml "$@"; }
 dc --profile '*' config --quiet
+dc build postgres
 dc build api
 dc build frontend
 dc up --wait postgres
@@ -47,7 +48,7 @@ Ollama defaults to disabled. Use the existing host startup for a host-local Olla
    dc exec -T --user postgres postgres pg_restore --list < .local/recovery/nexusrag.dump > .local/recovery/nexusrag.toc
    volume=nexusrag-deploy_document_storage
    test "$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}' "$volume")" = nexusrag-deploy
-   db_image="$(dc config --images | grep '^pgvector/pgvector:')"
+   db_image=nexusrag-postgres:local
    docker run --rm --pull never --network none --entrypoint tar \
      --mount "type=volume,src=$volume,dst=/documents,readonly" "$db_image" \
      -C /documents -cf - . > .local/recovery/documents.tar
@@ -66,6 +67,6 @@ The application-image build preflight found 764 MiB available with 16,058 MiB of
 
 An OSV batch lookup for 85 pinned PyPI packages and an npm lockfile audit of 301 dependencies both returned zero findings. `pip check` passed. The image manifests pin Node 22.23.5 and Nginx 1.30.8 after reviewing the publishers' security releases. These checks do not cover the complete operating-system package inventory of each image. [OSV API](https://google.github.io/osv.dev/post-v1-querybatch/) · [npm audit](https://docs.npmjs.com/cli/v10/commands/npm-audit/) · [Node security release](https://nodejs.org/en/blog/release/v22.23.5/) · [Nginx advisories](https://nginx.org/en/security_advisories.html)
 
-The Linux workflow runs native backend tests against disposable pgvector, builds the application images, and checks proxy readiness and authenticated MCP execution in Compose. A checksum-pinned Trivy release scans API, web, and PostgreSQL images and fails on high or critical findings with available fixes. Unfixed findings and severities outside the gate remain outside that result. The manual MiniLM option prepares the pinned cache for model-dependent tests. [Hosted job results](https://github.com/kaif880/NexusRAG-Enterprise/actions)
+The Linux workflow runs native backend tests against disposable pgvector, builds the application images, and checks proxy readiness and authenticated MCP execution in Compose. The runtime images refresh OS packages during builds. PostgreSQL starts as its dedicated user and omits the root-switch helper. A checksum-pinned Trivy release scans API, web, and PostgreSQL images and fails on high or critical findings with available fixes. Unfixed findings and severities outside the gate remain outside that result. The manual MiniLM option prepares the pinned cache for model-dependent tests. [Hosted job results](https://github.com/kaif880/NexusRAG-Enterprise/actions)
 
 Gemma quality and cold and warm measurements, reranking, and complete worker OS sandboxing remain open. A read-only root, private bridge, dropped capabilities, and process limits provide layers of isolation. The MCP process still shares the API container identity and namespace.

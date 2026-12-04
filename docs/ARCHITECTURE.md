@@ -23,6 +23,27 @@ flowchart LR
 
 The browser keeps the shell and health indicator mounted while loading heavier workspace pages on demand. The AI Evaluation page displays the recorded synthetic evidence. Observability displays the current API process window and labels missing measurements. Citation links independently reauthorize their precise source. [Demo walkthrough](SYNTHETIC_DEMO.md) · [Worker security limits](SECURITY.md#phase-10a-worker-authorization)
 
+## Container deployment
+
+```mermaid
+flowchart LR
+  Client[Browser or TLS gateway] --> Web[Nginx on host loopback]
+  Web --> API[FastAPI on private bridge]
+  subgraph Shared[Private service network namespace]
+    API --> DB[(Loopback PostgreSQL and pgvector)]
+    API -->|Private stdio| MCP[MCP worker]
+    MCP -->|Scoped database login| DB
+    Ingest[Ingestion worker] --> DB
+    Embed[Optional embedding worker] --> DB
+  end
+  DB --> PGData[(PostgreSQL volume)]
+  API --> Originals[(Document volume)]
+  Ingest --> Originals
+  Embed --> Model[Read-only external model cache]
+```
+
+Compose mounts individual runtime secrets. Migration and role provisioning are explicit one-shot operations. Hosted CI creates a separate deployment, verifies readiness and MCP, and scans the runtime images. [Deployment and recovery](DEPLOYMENT.md)
+
 ## Phase 8A ticket approvals
 
 The authenticated investigation API issues a short-lived, requester-bound receipt for each eligible recommendation. The approval API persists the signed intent and its evidence digests. A distinct administrator reviews the proposal in the Approvals queue. Administrators assigned to a department review there, while unassigned administrators have organization-wide review scope. Engineers can submit and see their own proposals within their department.

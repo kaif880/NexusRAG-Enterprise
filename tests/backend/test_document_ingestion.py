@@ -147,7 +147,9 @@ def document_app(scratch_database):
         provision_worker(db, username, worker_password)
     worker_url = scratch_database.engine.url.set(username=username, password=worker_password)
     try:
-        with TemporaryDirectory(prefix="documents-test-", dir=WORKSPACE / ".local") as directory:
+        local = WORKSPACE / ".local"
+        local.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix="documents-test-", dir=local) as directory:
             settings = Settings(
                 _env_file=None, database_url=scratch_database.engine.url.render_as_string(hide_password=False),
                 mcp_database_url=worker_url.render_as_string(hide_password=False),

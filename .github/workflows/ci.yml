@@ -124,7 +124,7 @@ jobs:
           python3 infrastructure/create_deployment_secrets.py "$NEXUSRAG_SECRETS_DIR"
           compose=(docker compose -p nexusrag-ci -f infrastructure/deploy.compose.yaml)
           "${compose[@]}" --profile '*' config --quiet
-          "${compose[@]}" build api frontend
+          "${compose[@]}" build postgres api frontend
           "${compose[@]}" up --wait --wait-timeout 90 postgres
           "${compose[@]}" run --rm migrate
           "${compose[@]}" run --rm provision
@@ -175,8 +175,7 @@ jobs:
           printf '%s  %s\n' c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 "$work/$release" | sha256sum --check
           tar -xzf "$work/$release" -C "$work" trivy
           failed=0
-          for image in nexusrag-api:local nexusrag-web:local \
-            pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd; do
+          for image in nexusrag-api:local nexusrag-web:local nexusrag-postgres:local; do
             "$work/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL \
               --ignore-unfixed --exit-code 1 "$image" || failed=1
           done
