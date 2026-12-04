@@ -176,11 +176,11 @@ The authenticated `POST /api/v1/answers` API accepts `question` and optional `co
 
 ## Read-only agent API
 
-Send `POST /api/v1/agents/run` with a bearer access token and JSON containing `query`, optional `collection_id` and `document_id`, and `action` set to `retrieve` or `answer`. The default is `answer`. The caller needs IT workspace and document-read permissions. Retrieval uses the existing MiniLM index. Answers require the configured local Ollama provider and use the same validated citations as the Assistant. The response includes request ID, step count, and latency. Runtime dependencies are included in `backend/requirements.txt`. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6d-agent-security)
+Send `POST /api/v1/agents/run` with a bearer access token. For `retrieve` or `answer`, send `query` and optional collection or document IDs. For `investigate`, send the incident ID. The API checks current permissions for the chosen workflow, and MCP requires its dedicated scoped database login. Retrieval uses the MiniLM index. Grounded answers use the configured local provider and validated citations. Results include the request ID, step count, latency, and tool outcomes. [Graph behavior and limits](docs/ARCHITECTURE.md#phase-6d-agent-security) · [MCP provisioning](infrastructure/README.md#provision-the-mcp-login)
 
 ### Incidents & Tickets
 
-Apply Alembic revision `20261203_0005` before using the ticket queue. Run `..\.venv\Scripts\python.exe -m alembic upgrade 20261203_0005` from `backend/` against the intended database. Administrators can work across departments, and IT engineers work in their own department. Use **New ticket** to report an incident or support request, then select its ticket ID to open its details, assignment, and history. [Incident lifecycle](docs/ARCHITECTURE.md#phase-7a-incidents-and-support-tickets)
+Use the current Alembic revision for the ticket queue, approvals, and scoped MCP tools. Follow the setup or deployment migration procedure for the intended database. Administrators can work across departments, and IT engineers work in their own department. Use **New ticket** to report an incident or support request, then select its ticket ID to open its details, assignment, and history. [Incident lifecycle](docs/ARCHITECTURE.md#phase-7a-incidents-and-support-tickets) · [Migration and recovery](docs/DEPLOYMENT.md#back-up-migrate-and-roll-back)
 
 Choose **Investigate incident** in the ticket details to retrieve authorized historical resolutions and published knowledge. With the local answer provider enabled, the report can suggest possible causes and manual diagnostic checks grounded in quoted evidence. [Investigation workflow](docs/ARCHITECTURE.md#phase-7b-read-only-investigation)
 

@@ -8,6 +8,8 @@ The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collec
 
 Started from `8f4f4e3`. The release workflow adds authenticated MCP smoke coverage in the built Linux stack and a checksum-verified image vulnerability gate. The full local regression results remain **121 backend passed, one skipped, and 53 frontend passed**. Hosted results are tied to each published commit. [GitHub Actions](https://github.com/kaif880/NexusRAG-Enterprise/actions)
 
+The first hosted run exposed a clean-checkout fixture dependency and fixable image vulnerabilities. The corrected run passed all six jobs, including **113 Linux backend tests with nine model-dependent skips**, both frontend jobs, Windows backend, secret scanning, and Linux deployment. All three runtime images passed the fixed high and critical vulnerability gate. The deployment job verified migrations, proxy readiness, and authenticated MCP with POSIX resource limits in an isolated runner. [Verified hosted run](https://github.com/kaif880/NexusRAG-Enterprise/actions/runs/47310523411)
+
 ## Phase 11A deployment readiness
 
 Started from `360e08a`. The Windows backend ran the complete suite against a fresh, memory-capped Linux PostgreSQL container on a random loopback port. **121 passed and one opt-in Gemma test skipped** in **291.54 s**. Tests exercised database authorization, real MCP transport and worker cleanup, citation checks, approval replay and concurrency, and sanitized telemetry. Local **53 frontend tests**, lint, typecheck, build, and smoke passed.
