@@ -27,6 +27,7 @@ NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science c
 | 10B · Final integration and AI evaluation | Complete local regression suites, synthetic RAG and agent scoring, and guarded optional model evaluation | Consolidated report records measured results, model gates, and skipped verification |
 | 10C · UI, performance, and documentation polish | Responsive layout fixes, accessible recovery states, deferred route loading, and a synthetic walkthrough | Browser widths, focused regressions, production bundle sizes, and demo commands are recorded |
 | 11A · Deployment readiness and final regression | Reproducible Linux containers, migration and backup procedures, hosted CI, and dependency review | Record local and hosted verification separately, including resource or platform blockers |
+| 11B · Release audit and publication | History hygiene, release documentation, Linux deployment smoke, and image scanning | Verify the published SHA and report Actions outcomes for that commit |
 
 Phases 6A through 6D cover the read-only workflow foundation. Phase 7A supplies the ticket lifecycle and Phase 7B adds read-only investigation. Phase 5D real-model evaluation, reranking measurements, and hosted verification remain open.
 

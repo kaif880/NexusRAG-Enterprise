@@ -1,10 +1,25 @@
 # NexusRAG Enterprise
 
-Secure retrieval and grounded answers for enterprise knowledge
+Permission-scoped knowledge retrieval, grounded answers, and human-reviewed IT incident workflows.
 
 NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact citations. LangGraph uses private MCP tools for read-only retrieval and incident investigation. A separate reviewer can approve an evidence-backed manual plan and record it in ticket history. Administrators can inspect bounded, sanitized execution metrics. [Roadmap](docs/ROADMAP.md)
 
-Semantic Search remains the default from the matched 32-query comparison. Phase 10B verified all seven deterministic RAG cases. A real Gemma browser answer was recorded in Phase 5C. The more recent memory preflight prevented a real-model quality batch or cold and warm measurements. Human review, reranking measurements, full worker OS isolation, and Linux and hosted CI verification remain open. Observability is process-local and cost and memory values are unavailable. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/PHASE10B_EVALUATION.md)
+## Core workflows
+
+| Workflow | What you can verify |
+| --- | --- |
+| Knowledge Base and Search | Upload supported files, publish versions, compare search modes, and open authorized sources. |
+| Grounded answers | Ask a question with an optional local provider, open exact citations, and inspect abstention when evidence is insufficient. |
+| IT incidents and approvals | Investigate with read-only MCP tools, review an evidence-backed manual plan, and have a separate administrator record the approved plan. |
+| Security and observability | Inspect audit records, request-correlated traces, and retained latency and outcome metrics. |
+
+React, TypeScript, and Vite power the frontend. FastAPI, SQLAlchemy, Alembic, PostgreSQL, and pgvector provide the API, migrations, and storage. MiniLM runs through ONNX Runtime. LangGraph and the official MCP SDK coordinate local tools. Ollama is optional. The Linux container setup uses Docker Compose and Nginx. [Architecture and trust boundaries](docs/ARCHITECTURE.md)
+
+## Verification and limitations
+
+The full local regression recorded **121 backend tests passed, one opt-in Gemma test skipped, and 53 frontend tests passed**. The backend used a disposable Linux PostgreSQL container. Hosted Actions tracks the Linux application build, startup, integration, and image scans separately. [Project status](docs/PROJECT_STATUS.md) · [Actions](https://github.com/kaif880/NexusRAG-Enterprise/actions)
+
+Semantic Search remains the default from the matched 32-query comparison. The deterministic RAG evaluation passed all seven cases. A real Gemma browser answer was recorded in Phase 5C. The subsequent memory preflight prevented a real-model quality batch and cold and warm measurements. Human review, reranking measurements, and full worker OS isolation remain open. Observability is process-local, and cost and memory measurements are unavailable. [Evaluation evidence](docs/PHASE10B_EVALUATION.md) · [Synthetic demo](docs/SYNTHETIC_DEMO.md)
 
 ## Run on Windows PowerShell
 

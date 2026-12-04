@@ -132,6 +132,55 @@ jobs:
           curl --fail --silent http://127.0.0.1:8080/
           curl --fail --silent http://127.0.0.1:8080/ready
           "${compose[@]}" logs api | grep -Fq 'mcp_login_verified'
+          "${compose[@]}" exec -T api python -B - <<'PY'
+          from datetime import UTC, datetime, timedelta
+          from secrets import token_urlsafe
+          from uuid import uuid4
+          import anyio
+          from nexusrag.config.settings import Settings
+          from nexusrag.mcp_client import LocalMcpClient
+          from nexusrag.repositories.database import Database
+          from nexusrag.schemas.identity import UserCreate
+          from nexusrag.schemas.mcp import HealthArguments, LocalBinding
+          from nexusrag.security.permissions import RoleCode
+          from nexusrag.services.authentication import issue_refresh
+          from nexusrag.services.identity import create_user
+
+          settings = Settings()
+          database = Database(settings.db_url())
+          family = uuid4()
+          with database.sessions.begin() as db:
+              actor = create_user(db, UserCreate(email="linux-smoke@example.com",
+                                  display_name="Linux smoke fixture", password=token_urlsafe(28)), RoleCode.ADMIN)
+              actor_id = actor.id
+              issue_refresh(db, actor, family, datetime.now(UTC) + timedelta(minutes=3))
+          database.close()
+          binding = LocalBinding(database_url=settings.mcp_database_url, user_id=actor_id, family_id=family,
+                                 request_id=uuid4(), embeddings_enabled=False)
+
+          async def verify():
+              result = await LocalMcpClient(binding).call("service_health", HealthArguments())
+              assert result.status == "ready" and result.isolation == "posix_rlimit"
+
+          anyio.run(verify)
+          PY
+      - name: Scan runtime images for vulnerabilities
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          release=trivy_0.77.0_Linux-64bit.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$release" -o "$work/$release"
+          printf '%s  %s\n' c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 "$work/$release" | sha256sum --check
+          tar -xzf "$work/$release" -C "$work" trivy
+          failed=0
+          for image in nexusrag-api:local nexusrag-web:local \
+            pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd; do
+            "$work/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --exit-code 1 "$image" || failed=1
+          done
+          exit "$failed"
       - name: Stop the CI deployment
         if: ${{ always() }}
         run: |

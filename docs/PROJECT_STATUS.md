@@ -1,8 +1,12 @@
 # Project status
 
-**Phase 11A deployment readiness and complete regression · 4 December 2026**
+**Phase 11B release verification · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 11B release audit
+
+Started from `8f4f4e3`. The release workflow adds authenticated MCP smoke coverage in the built Linux stack and a checksum-verified image vulnerability gate. The full local regression results remain **121 backend passed, one skipped, and 53 frontend passed**. Hosted results are tied to each published commit. [GitHub Actions](https://github.com/kaif880/NexusRAG-Enterprise/actions)
 
 ## Phase 11A deployment readiness
 
