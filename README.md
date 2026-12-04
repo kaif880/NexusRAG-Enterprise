@@ -10,6 +10,8 @@ Semantic Search remains the default from the matched 32-query comparison. Phase 
 
 Use Python 3.13, Node.js 22.13 or later in the 22 LTS line, npm, and PostgreSQL 17 with pgvector for semantic search. The API and frontend bind to loopback.
 
+For the separate full-stack Linux-container setup, see [Docker deployment, backup, and rollback](docs/DEPLOYMENT.md).
+
 From the repository root, create the virtual environment and install the pinned dependencies. Public PyPI and npm registry access is needed for a fresh install.
 
 ```powershell

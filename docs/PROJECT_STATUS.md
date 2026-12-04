@@ -1,8 +1,16 @@
 # Project status
 
-**Phase 10C UI, performance, and documentation polish**
+**Phase 11A deployment readiness and complete regression · 4 December 2026**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 11A deployment readiness
+
+Started from `360e08a`. The Windows backend ran the complete suite against a fresh, memory-capped Linux PostgreSQL container on a random loopback port. **121 passed and one opt-in Gemma test skipped** in **291.54 s**. Tests exercised database authorization, real MCP transport and worker cleanup, citation checks, approval replay and concurrency, and sanitized telemetry. Local **53 frontend tests**, lint, typecheck, build, and smoke passed.
+
+Verified Compose configuration for all profiles and bootstrapped PostgreSQL **17.12** with **pgvector 0.8.7** in the disposable Linux test container. The bootstrap created the expected application role without superuser, role-creation, or database-creation privileges. Secret-file loading and CI YAML and shell syntax passed. The pinned full-stack image build was deferred at the local memory preflight. Linux application startup and hosted Actions are prepared and remain unexecuted.
+
+OSV reported zero findings across **85 pinned Python packages**. npm reported zero findings across **301 dependencies**, and `pip check` passed. The deployment pins use the patched Node and Nginx releases reviewed during this phase. OS-package image scanning, full worker OS sandboxing, reranking, and guarded real-model evaluation remain open. [Deployment procedures and verification limits](DEPLOYMENT.md)
 
 ## Phase 10C UI, performance, and documentation polish
 

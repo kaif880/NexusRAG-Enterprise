@@ -24,7 +24,9 @@ def main() -> None:
     worker = Settings().worker_db_url()
     if worker is None:
         raise ValueError("A worker login must be configured first.")
-    admin = make_url(os.environ["NEXUSRAG_MCP_PROVISION_URL"])
+    admin_file = os.environ.get("NEXUSRAG_MCP_PROVISION_URL_FILE")
+    admin = make_url(Path(admin_file).read_text(encoding="utf-8").strip() if admin_file
+                     else os.environ["NEXUSRAG_MCP_PROVISION_URL"])
     if (
         admin.drivername != "postgresql+psycopg" or admin.query
         or (admin.host, admin.port or 5432, admin.database) != (worker.host, worker.port or 5432, worker.database)

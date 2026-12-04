@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="NEXUSRAG_",
         env_file=ENV_FILE,
+        secrets_dir="/run/secrets" if Path("/run/secrets").is_dir() else None,
         frozen=True,
         hide_input_in_errors=True,
     )

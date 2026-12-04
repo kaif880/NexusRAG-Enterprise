@@ -1,0 +1,159 @@
+name: nexusrag-deploy
+
+x-runtime: &runtime
+  NEXUSRAG_EMBEDDINGS_ENABLED: ${NEXUSRAG_EMBEDDINGS_ENABLED:-false}
+  NEXUSRAG_EMBEDDING_THREADS: "1"
+  NEXUSRAG_EXPOSE_DOCS: "false"
+
+x-backend: &backend
+  image: nexusrag-api:local
+  build: {context: .., dockerfile: infrastructure/Dockerfile.api}
+  network_mode: service:postgres
+  depends_on:
+    postgres: {condition: service_healthy, restart: true}
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  cpus: 1.0
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
+  logging: &logs
+    driver: json-file
+    options: {max-size: 5m, max-file: "3"}
+  environment: *runtime
+  secrets: [nexusrag_database_url]
+
+x-models: &models
+  type: bind
+  source: ${NEXUSRAG_MODELS_DIR:-../.local/models}
+  target: /app/.local/models
+  read_only: true
+  bind: {create_host_path: false}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    command: [postgres, -c, listen_addresses=127.0.0.1, -c, shared_buffers=32MB, -c, max_connections=40]
+    environment:
+      POSTGRES_DB: nexusrag
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=peer
+    secrets: [postgres_password, bootstrap_database_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./bootstrap-postgres.sql:/docker-entrypoint-initdb.d/01-nexusrag.sql:ro
+    networks: [private]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, nexusrag]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *logs
+
+  api:
+    <<: *backend
+    environment:
+      <<: *runtime
+      NEXUSRAG_ENVIRONMENT: ${NEXUSRAG_ENVIRONMENT:-development}
+      NEXUSRAG_CORS_ORIGINS: '["${NEXUSRAG_FRONTEND_ORIGIN:-http://127.0.0.1:8080}"]'
+      NEXUSRAG_ANSWER_PROVIDER: ${NEXUSRAG_ANSWER_PROVIDER:-disabled}
+      NEXUSRAG_ANSWER_MODEL: ${NEXUSRAG_ANSWER_MODEL:-}
+      NEXUSRAG_ANSWER_OLLAMA_ORIGIN: ${NEXUSRAG_ANSWER_OLLAMA_ORIGIN:-http://127.0.0.1:11434}
+    secrets: [nexusrag_database_url, nexusrag_jwt_secret, nexusrag_mcp_database_url]
+    volumes:
+      - document_storage:/app/.local/document-storage
+      - *models
+    healthcheck:
+      test: [CMD, python, -B, /app/infrastructure/deployment_probe.py, api]
+      interval: 20s
+      timeout: 10s
+      retries: 4
+      start_period: 15s
+    mem_limit: 768m
+    restart: unless-stopped
+
+  ingestion:
+    <<: *backend
+    command: [python, -B, -m, nexusrag.ingestion.worker]
+    volumes: [document_storage:/app/.local/document-storage]
+    healthcheck: &queue-health
+      test: [CMD, python, -B, /app/infrastructure/deployment_probe.py, ingestion]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+    mem_limit: 384m
+    restart: unless-stopped
+
+  embeddings:
+    <<: *backend
+    profiles: [semantic]
+    command: [python, -B, -m, nexusrag.embeddings.worker]
+    volumes: [*models]
+    healthcheck:
+      <<: *queue-health
+      test: [CMD, python, -B, /app/infrastructure/deployment_probe.py, embeddings]
+    mem_limit: 384m
+    restart: unless-stopped
+
+  frontend:
+    image: nexusrag-web:local
+    build: {context: .., dockerfile: infrastructure/Dockerfile.web}
+    depends_on:
+      api: {condition: service_healthy, restart: true}
+    ports: ["127.0.0.1:${NEXUSRAG_WEB_PORT:-8080}:8080"]
+    networks: [private, ingress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
+    pids_limit: 32
+    mem_limit: 64m
+    healthcheck:
+      test: [CMD, wget, --spider, -q, http://127.0.0.1:8080/web-health]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+    restart: unless-stopped
+    logging: *logs
+
+  migrate:
+    <<: *backend
+    profiles: [maintenance]
+    command: [python, -B, -m, alembic, upgrade, head]
+    mem_limit: 192m
+
+  provision:
+    <<: *backend
+    profiles: [maintenance]
+    environment:
+      NEXUSRAG_MCP_PROVISION_URL_FILE: /run/secrets/mcp_provision_url
+    secrets: [nexusrag_database_url, nexusrag_mcp_database_url, mcp_provision_url]
+    entrypoint: [python, -B, /app/scripts/provision-mcp-worker.py]
+    command: []
+    mem_limit: 192m
+
+secrets:
+  postgres_password:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/postgres_password
+  bootstrap_database_password:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/bootstrap_database_password
+  nexusrag_database_url:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/nexusrag_database_url
+  nexusrag_mcp_database_url:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/nexusrag_mcp_database_url
+  nexusrag_jwt_secret:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/nexusrag_jwt_secret
+  mcp_provision_url:
+    file: ${NEXUSRAG_SECRETS_DIR:?Set protected deploy secrets directory}/mcp_provision_url
+
+volumes:
+  postgres_data:
+  document_storage:
+
+networks:
+  private: {internal: true}
+  ingress:

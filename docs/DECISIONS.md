@@ -1,5 +1,9 @@
 # Architecture decisions
 
+## Phase 11A deployment boundary
+
+Keep a separate deployment Compose project and retain the existing database-only development file. The application container reads individually mounted secret files. PostgreSQL listens on numeric loopback in a private project namespace shared with the Python services so MCP can retain its verified loopback database binding. Serve the built frontend and API behind one published loopback port. Run migrations and privileged role provisioning explicitly. Keep the model cache outside the images.
+
 ## Phase 10A database worker authorization
 
 Keep private stdio MCP while binding the dedicated login to current session scope in PostgreSQL. Use an enrolled login, a narrowly projected worker identity, and security-definer row predicates with a fixed search path. Application pool roles retain their existing access. Refuse to downgrade while worker logins are enrolled so a rollback does not silently reopen raw reads. Keep Python I/O restrictions as defense in depth and track native process isolation separately.

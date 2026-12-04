@@ -1,4 +1,3 @@
-const DEFAULT_BASE_URL = 'http://127.0.0.1:8000'
 const REQUEST_TIMEOUT_MS = 5_000
 const WORKSPACE_REQUEST_TIMEOUT_MS = 20_000
 
@@ -9,7 +8,8 @@ export interface BackendHealth {
 }
 
 function apiUrl(path: string): URL {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || DEFAULT_BASE_URL
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim() ||
+    (import.meta.env.DEV ? 'http://127.0.0.1:8000' : window.location.origin)
   const url = new URL(baseUrl)
 
   if (

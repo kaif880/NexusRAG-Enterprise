@@ -22,6 +22,19 @@ describe('api.getHealth', () => {
     await expect(api.getHealth(new AbortController().signal)).rejects.toThrow('HTTP 503')
   })
 
+  it('uses the browser origin for a built deployment without an override', async () => {
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('VITE_API_BASE_URL', '')
+    const fetch = vi.fn().mockResolvedValue(Response.json(health))
+    vi.stubGlobal('fetch', fetch)
+    try {
+      await expect(api.getHealth(new AbortController().signal)).resolves.toEqual(health)
+      expect(fetch).toHaveBeenCalledWith(new URL('/health', window.location.origin), expect.anything())
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('rejects an unexpected response shape', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ status: 'ok' })))
 
