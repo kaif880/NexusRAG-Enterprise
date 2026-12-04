@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Search } from 'lucide-react'
 import { Link } from 'react-router'
@@ -53,11 +53,18 @@ export function SearchPage() {
   const [collection, setCollection] = useState('')
   const [documentId, setDocumentId] = useState('')
   const [documentName, setDocumentName] = useState('')
+  const [documentQuery, setDocumentQuery] = useState('')
   const [selectedMode, setSelectedMode] = useState<SearchMode>('semantic')
   const [results, setResults] = useState<{ data: SearchResponse; query: string }>()
   const semanticAvailable = readiness.data?.state === 'available' || readiness.data?.state === 'loaded'
   const mode = semanticAvailable ? selectedMode : 'keyword'
-  const path = '/documents?limit=100&q=' + encodeURIComponent(documentName) + (collection ? '&collection_id=' + collection : '')
+  const titlePending = documentName.trim() !== documentQuery
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDocumentQuery(documentName.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [documentName])
+  const path = titlePending ? null
+    : '/documents?limit=100&q=' + encodeURIComponent(documentQuery) + (collection ? '&collection_id=' + collection : '')
   const documents = useResource<Page<DocumentRecord>>(path)
   const { busy, error, run } = useOperation()
 
@@ -100,7 +107,8 @@ export function SearchPage() {
           <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Find document by title<input value={documentName} type="search" maxLength={120} disabled={busy}
           onChange={(event) => { setDocumentId(''); setDocumentName(event.target.value) }} /></label>
-        <label>Document<select value={documentId} disabled={busy} onChange={(event) => setDocumentId(event.target.value)}>
+        <label>Document<select value={documentId} disabled={busy || !documents.data}
+          onChange={(event) => setDocumentId(event.target.value)}>
           <option value="">All documents</option>{documents.data?.items.filter((item) => item.current_version_id).map((item) =>
             <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>Results<select name="top_k" defaultValue="5" disabled={busy}>
@@ -108,6 +116,8 @@ export function SearchPage() {
             <option key={count} value={count}>{count}</option>)}
         </select></label>
       </div>
+      {(collections.error || documents.error) && <ResourceStatus error={collections.error || documents.error}
+        retry={() => { if (collections.error) collections.reload(); if (documents.error) documents.reload() }} />}
       <button className="button button--primary" type="submit" disabled={busy}><Search size={16} aria-hidden="true" />Search passages</button>
     </form>
     {busy && <p className="semantic-status" role="status">Searching indexed passages…</p>}

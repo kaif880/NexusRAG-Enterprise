@@ -56,6 +56,13 @@ afterEach(() => {
 })
 
 describe('route composition', () => {
+  it('labels evaluation evidence and unavailable measurements without a preview promise', async () => {
+    renderApp('/evaluation')
+    expect(await screen.findByText(/deterministic RAG fixture passed 7 of 7/)).toBeTruthy()
+    expect(screen.getByText(/Human review and reranker measurements remain unavailable/)).toBeTruthy()
+    expect(screen.queryByText('Planned capabilities')).toBeNull()
+  })
+
   it('shows recorded monitoring metrics and identifies unavailable measurements', async () => {
     renderApp('/observability', appRoutes, { ...admin, request: async <T,>(path: string) => {
       if (path !== '/monitoring/metrics') return admin.request<T>(path)
@@ -76,7 +83,7 @@ describe('route composition', () => {
   it.each(modules)('renders $title with an active navigation link', async ({ id, path, title }) => {
     renderApp(path)
     const main = screen.getByRole('main')
-    expect(within(main).getByRole('heading', { level: 1, name: id === 'overview' ? 'Workspace overview' : title })).toBeTruthy()
+    expect(await within(main).findByRole('heading', { level: 1, name: id === 'overview' ? 'Workspace overview' : title })).toBeTruthy()
     const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }))
     expect(nav.getByRole('link', { name: title }).getAttribute('aria-current')).toBe('page')
     expect(await screen.findByText('API connected')).toBeTruthy()
@@ -123,6 +130,20 @@ describe('route composition', () => {
 })
 
 describe('incident tickets', () => {
+  it('retries a failed approval queue read', async () => {
+    let reads = 0
+    renderApp('/approvals', appRoutes, { ...admin, request: async <T,>(path: string) => {
+      if (path.startsWith('/approvals?') && ++reads === 1) {
+        throw new ApiRequestError(503, 'unavailable', 'Approvals temporarily unavailable.')
+      }
+      return admin.request<T>(path)
+    } })
+    expect(await screen.findByText('Approvals temporarily unavailable.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('No proposals in this view.')).toBeTruthy()
+    expect(reads).toBe(2)
+  })
+
   it('requires an explicit execution click after the approval decision', async () => {
     const id = '00000000-0000-4000-8000-000000000081'
     let state = 'pending'
@@ -335,6 +356,22 @@ describe('local preferences', () => {
 })
 
 describe('unavailable services', () => {
+  it('makes one title-filter request for a rapid typing burst', async () => {
+    const documents = vi.fn()
+    renderApp('/search', appRoutes, { ...admin, request: async <T,>(path: string) => {
+      if (path.startsWith('/documents?')) documents(path)
+      return admin.request<T>(path)
+    } })
+    const filter = await screen.findByRole('searchbox', { name: 'Find document by title' })
+    await waitFor(() => expect(documents).toHaveBeenCalledTimes(1))
+    for (const value of ['g', 'ga', 'gat', 'gateway']) {
+      fireEvent.change(filter, { target: { value } })
+    }
+    expect(documents).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(documents).toHaveBeenCalledTimes(2))
+    expect(documents).toHaveBeenLastCalledWith('/documents?limit=100&q=gateway')
+  })
+
   it('uses keyword search when model assets are unavailable', async () => {
     const called = vi.fn()
     renderApp('/search', appRoutes, { ...admin, request: async <T,>(path: string) => {

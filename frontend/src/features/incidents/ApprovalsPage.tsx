@@ -3,8 +3,10 @@ import { Link, useSearchParams } from 'react-router'
 import { PageHeading } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useAuth } from '../auth/auth'
+import { ResourceStatus } from '../identity/IdentityUi'
 import { SourceCitations } from '../knowledge/SourceCitations'
 import type { Citation } from '../knowledge/SourceCitations'
+import './incidents.css'
 
 const statuses = ['pending', 'approved', 'rejected', 'expired', 'executed', 'failed'] as const
 const recommendations: Record<string, string> = {
@@ -66,7 +68,7 @@ export function ApprovalsPage() {
           setState(event.target.value); setOffset(0)
         }}><option value="">All states</option>{statuses.map(value =>
           <option key={value} value={value}>{value}</option>)}</select></label></div>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <ResourceStatus error={error} retry={reload} />}
         {!data && !error && <p className="ticket-body" role="status">Loading approvals…</p>}
         {data && (data.items.length === 0 ? <p className="ticket-body">No proposals in this view.</p> :
           <div className="data-scroll" tabIndex={0} role="region" aria-label="Approval results">
@@ -115,7 +117,7 @@ function Review({ id, revision, reload }: { id: string; revision: number; reload
   }
   return <section className="panel management-card">
     <div className="panel-heading"><h2>Proposal review</h2></div>
-    {error && <p className="form-error" role="alert">{error}</p>}
+    {error && <ResourceStatus error={error} retry={reload} />}
     {feedback && <p className="form-error" role="alert">{feedback}</p>}
     {!data && !error && <p className="ticket-body" role="status">Loading proposal…</p>}
     {data && <div className="ticket-body ticket-report">

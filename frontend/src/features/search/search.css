@@ -6,10 +6,11 @@
 .semantic-form > button { justify-self: start; }
 .semantic-result { min-width: 0; }
 .semantic-result-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.semantic-result-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .semantic-result-heading h3, .semantic-result-heading p { margin: 0; }
 .semantic-result-heading p, .semantic-locations { color: var(--muted); font-size: 0.875rem; }
 .semantic-result > p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .semantic-result mark { border-radius: 2px; background: #feeb99; color: #30260b; }
 .semantic-similarity { white-space: nowrap; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; font-variant-numeric: tabular-nums; }
 .semantic-results { padding-inline-start: 1.5em; }
-.semantic-locations { margin: 0 0 12px; padding-inline-start: 1.15em; }
+.semantic-locations { margin: 0 0 12px; padding-inline-start: 1.15em; overflow-wrap: anywhere; }

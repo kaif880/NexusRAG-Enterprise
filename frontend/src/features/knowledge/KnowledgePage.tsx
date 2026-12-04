@@ -54,7 +54,7 @@ export function KnowledgePage() {
   const isAdmin = !!profile?.permissions.includes('documents:permissions')
   const departments = useResource<Page<Department>>(isAdmin ? '/departments?limit=100' : null)
   const options = { isAdmin, ownDepartment: profile?.department_id ?? null, departments: departments.data?.items ?? [] }
-  const limits = useResource<UploadLimits>('/documents/limits')
+  const limits = useResource<UploadLimits>(canUpload ? '/documents/limits' : null)
   const collections = useResource<Page<Collection>>('/collections?limit=100', true)
   const [scope, setScope] = useState<Scope>({ visibility: isAdmin ? 'organization' : 'private', department_id: null })
   const [uploadCollection, setUploadCollection] = useState('')
@@ -77,7 +77,7 @@ export function KnowledgePage() {
   const path = '/documents?limit=20&offset=' + offset + (query ? '&' + query : '')
   const documents = useResource<Page<DocumentRecord>>(path, true)
   const inProgress = documents.data?.items.some((item) => ['pending', 'processing'].includes(item.latest.processing.state)) ?? false
-  usePolling(inProgress, documents.reload)
+  usePolling(inProgress, documents.reload, documents.loading)
   const uploadQuery = new URLSearchParams({ collection_id: uploadCollection, visibility: scope.visibility })
   if (scope.department_id) uploadQuery.set('department_id', scope.department_id)
 

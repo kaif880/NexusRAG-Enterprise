@@ -43,7 +43,9 @@ Change the backend state while the frontend is open. Stop the API, click **Check
 | Keyboard focus | Open page search with Ctrl+K or ⌘+K. The dialog moves focus to the input, arrow keys update the active option, and Enter opens the route and focuses its content. Escape dismisses the dialog. |
 | Responsive layout | Resize across desktop, tablet, and mobile. A viewport breakpoint switches the navigation pattern. A container query reflows cards based on the width left for content. |
 | State and persistence | Reload after changing theme or sidebar mode. The provider restores validated preferences from local storage. Assistant drafts live in page state and disappear when the page is left. |
-| Explicit service states | Compare the working **Check again** action with the disabled **Send** action. The health feature has a live API contract. The assistant is a UI preview with clearly scoped local interactions. |
+| Explicit service states | Compare **Check again** with the Assistant's pending, cancelled, and insufficient-evidence responses. The health probe checks liveness. The Assistant uses authenticated retrieval and optional local generation. |
+
+For a repeatable walkthrough, start with a synthetic runbook and trace its version from ingestion through a cited answer, a read-only investigation, separate human approval, and the process-local telemetry window. The test commands use deterministic providers where needed. [Synthetic demonstration](SYNTHETIC_DEMO.md)
 
 ## Database and identity concepts in Phase 2
 

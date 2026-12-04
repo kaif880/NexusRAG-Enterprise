@@ -144,9 +144,10 @@ export function DocumentDrawer({ documentId, initialVersion = '', citation, opti
   const reloadHistory = history.reload
   const processing = history.data?.items.some((entry) => ['pending', 'processing'].includes(entry.processing.state)) ||
     (!!item.data && ['pending', 'processing'].includes(item.data.latest.processing.state))
-  usePolling(processing, reload)
-  usePolling(processing, reloadHistory)
-  usePolling(['pending', 'processing', 'awaiting_ingestion'].includes(indexing.data?.state ?? '') && !item.data?.archived_at, indexing.reload)
+  usePolling(processing, reload, item.loading)
+  usePolling(processing, reloadHistory, history.loading)
+  usePolling(['pending', 'processing', 'awaiting_ingestion'].includes(indexing.data?.state ?? '') && !item.data?.archived_at,
+    indexing.reload, indexing.loading)
   const { busy, error, run } = useOperation()
 
   function updated(text: string) {

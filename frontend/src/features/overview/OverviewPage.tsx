@@ -1,7 +1,7 @@
-import { Activity, ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { canOpenModule, modules } from '../../app/modules'
-import { EmptyState, IconTile, PageHeading, PreviewBadge } from '../../components/ui'
+import { IconTile, PageHeading } from '../../components/ui'
 import { BackendStatus } from '../health/BackendStatus'
 import { useAuth } from '../auth/auth'
 import { useResource } from '../identity/useResource'
@@ -36,12 +36,11 @@ export function OverviewPage() {
       <section className="overview__modules" aria-labelledby="workspace-modules">
         <header className="section-heading">
           <h2 id="workspace-modules">Workspace modules</h2>
-          <p>Explore the planned capabilities and available interface previews.</p>
         </header>
         <div className="module-grid">
           {visibleModules.filter((module) => 'accent' in module).map((module) => (
             <Link className="panel module-card" to={module.path} key={module.id}>
-              <div className="module-card__top"><IconTile icon={module.icon} accent={module.accent} />{(module.id === 'assistant' || 'capabilities' in module) && <PreviewBadge />}</div>
+              <IconTile icon={module.icon} accent={module.accent} />
               <div className="module-card__title"><h3>{module.title}</h3><ArrowUpRight size={16} aria-hidden="true" /></div>
               <p>{module.summary}</p>
             </Link>
@@ -49,13 +48,6 @@ export function OverviewPage() {
         </div>
       </section>
 
-      <section className="overview__activity" aria-labelledby="activity-heading">
-        <header className="section-heading"><h2 id="activity-heading">Recent activity</h2></header>
-        <div className="panel activity-panel">
-          <EmptyState icon={Activity} title="No activity feed available"
-            description="Workflow activity will appear here when execution history is available." />
-        </div>
-      </section>
     </div>
   )
 }

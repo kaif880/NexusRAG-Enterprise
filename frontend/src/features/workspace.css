@@ -11,14 +11,11 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .module-card:is(:hover, :focus-visible) { border-color: var(--blue-border); box-shadow: var(--shadow-hover); }
-.module-card__top, .module-card__title { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; }
+.module-card__title { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; }
 .module-card__title { margin-top: 0.75rem; }
 .module-card__title svg { flex: 0 0 auto; color: var(--muted); }
 .module-card:hover .module-card__title svg { color: var(--blue-ink); }
 .module-card p { margin-top: 0.24rem; color: var(--muted); font-size: 0.82rem; }
-.activity-panel .empty-state { align-items: start; padding: 0.95rem 1rem; text-align: left; }
-.activity-panel .empty-state .icon-tile { grid-row: span 2; margin-right: 0.4rem; }
-.activity-panel .empty-state { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.65rem; justify-items: start; }
 
 .service-panel {
   display: grid;
@@ -139,10 +136,6 @@
 .preference-row small { color: var(--muted); font-size: 0.78rem; }
 .settings-panel input { width: 1rem; height: 1rem; flex: 0 0 auto; appearance: auto; accent-color: var(--primary); }
 
-.planned-panel { width: min(100%, 39rem); }
-.planned-panel ul { display: grid; gap: 0.85rem; padding: 1.05rem; }
-.planned-panel li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.88rem; }
-.planned-panel li svg { flex: 0 0 auto; color: var(--blue-ink); }
 
 @container workspace (min-width: 27rem) {
   .service-panel { grid-template-columns: auto minmax(0, 1fr) auto; }

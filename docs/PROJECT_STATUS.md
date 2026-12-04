@@ -1,8 +1,16 @@
 # Project status
 
-**Phase 10B integration and AI evaluation on Windows · 4 December 2026**
+**Phase 10C UI, performance, and documentation polish**
 
 The Knowledge Base ingests PDF, DOCX, TXT, CSV, and Markdown. It supports collection and document management, version history, source previews, authorized downloads, controlled retries, and archival. Overview uses document statistics scoped to the signed-in user. The Phase 2 identity baseline, including the administrator initializer fix, is committed locally as `d45e5db`.
+
+## Phase 10C UI, performance, and documentation polish
+
+Started from `062c5f1`. Fixed long search-title overflow, debounced title filters, and scheduled Knowledge Base polling after in-flight reads finish. Approval read failures offer retry. Observability follows the existing panel layout, and AI Evaluation distinguishes recorded synthetic results from missing measurements. Removed obsolete Overview and evaluation placeholders.
+
+Chrome checked all 14 workspace pages, login, and the missing-page route at **1440, 768, 390, and 320 px** with synthetic API fixtures. No page-wide overflow remained, including the long-title search result. The mobile navigation opened and dismissed with Escape, and Ctrl+K focused page search. **39 focused frontend tests** passed, along with lint, typecheck, production build, live smoke, and API readiness.
+
+Seven routes defer their code until opened. The production entry script decreased from **437.26 to 372.03 kB** and from **130.28 to 115.88 kB gzip**. This measures entry bytes. Opening deferred routes downloads their chunks. The four-keystroke title-filter test produced one search-filter request after the initial load. Full regression and Linux CI remain reserved for Phase 11. The walkthrough reuses the previously verified synthetic fixtures. [Synthetic demo](SYNTHETIC_DEMO.md) · [Evaluation and remaining measurements](PHASE10B_EVALUATION.md)
 
 ## Phase 10B final integration and AI evaluation
 

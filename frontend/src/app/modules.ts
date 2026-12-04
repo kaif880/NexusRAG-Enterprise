@@ -14,7 +14,6 @@ interface ModuleDefinition {
   icon: LucideIcon
   summary: string
   accent?: 'blue' | 'teal' | 'violet' | 'amber'
-  capabilities?: readonly string[]
 }
 
 export const modules = [
@@ -33,8 +32,7 @@ export const modules = [
   { id: 'approvals', path: '/approvals', title: 'Approvals', section: 'Workspace', icon: ClipboardCheck,
     summary: 'Review resolution plans and track approval outcomes.', accent: 'teal' },
   { id: 'evaluation', path: '/evaluation', title: 'AI Evaluation', section: 'Administration', icon: FlaskConical,
-    summary: 'Assess retrieval relevance, answer quality, and citation accuracy.',
-    capabilities: ['Evaluation datasets', 'Grounding and citation checks', 'Evaluation run comparisons'] },
+    summary: 'See recorded synthetic evaluation results and outstanding verification.' },
   { id: 'observability', path: '/observability', title: 'Observability', section: 'Administration', icon: Activity,
     summary: 'Inspect request outcomes, latency, model usage, and recent traces.' },
   { id: 'security', path: '/security', title: 'Security & Audit', section: 'Administration', icon: ShieldCheck,

@@ -31,16 +31,17 @@ export function useResource<T>(path: string | null, keepData = false) {
   return {
     data: result && (result.key === key || (keepData && result.path === path)) ? result.data : undefined,
     error: result?.key === key ? result.error : undefined,
+    loading: path !== null && result?.key !== key,
     reload,
   }
 }
 
-export function usePolling(active: boolean, reload: () => void) {
+export function usePolling(active: boolean, reload: () => void, loading: boolean) {
   useEffect(() => {
-    if (!active) return
-    const timer = window.setInterval(reload, 1800)
-    return () => window.clearInterval(timer)
-  }, [active, reload])
+    if (!active || loading) return
+    const timer = window.setTimeout(reload, 1800)
+    return () => window.clearTimeout(timer)
+  }, [active, reload, loading])
 }
 
 export function useOperation() {

@@ -2,9 +2,9 @@
 
 Secure retrieval and grounded answers for enterprise knowledge
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact source citations. The read-only agent API routes authorized retrieval and grounded answers through LangGraph. Incidents & Tickets provides a department-scoped queue, assignments, and resolution history. [Roadmap](docs/ROADMAP.md)
+NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact citations. LangGraph uses private MCP tools for read-only retrieval and incident investigation. A separate reviewer can approve an evidence-backed manual plan and record it in ticket history. Administrators can inspect bounded, sanitized execution metrics. [Roadmap](docs/ROADMAP.md)
 
-Phase 5 verification includes a genuine local Gemma browser answer in Phase 5C and a matched 32-query retrieval comparison in Phase 5D. Semantic search remains the default. The deterministic answer evaluation passed seven synthetic cases. The Phase 5D cold and warm Gemma benchmark stopped at the memory guard or preflight, so that batch has no completed real-model timings or quality scores. Human review, reranker measurement, and Linux and hosted CI verification remain pending. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/RAG_EVALUATION_PHASE5D.md)
+Semantic Search remains the default from the matched 32-query comparison. Phase 10B verified all seven deterministic RAG cases. A real Gemma browser answer was recorded in Phase 5C. The more recent memory preflight prevented a real-model quality batch or cold and warm measurements. Human review, reranking measurements, full worker OS isolation, and Linux and hosted CI verification remain open. Observability is process-local and cost and memory values are unavailable. [Project status](docs/PROJECT_STATUS.md) · [Evaluation results](docs/PHASE10B_EVALUATION.md)
 
 ## Run on Windows PowerShell
 
@@ -109,7 +109,7 @@ Use the exact frontend URL in the table. `localhost` is a different browser orig
 
 Sign in with the administrator you initialized. Use **User Management** to create accounts and assign roles, **Departments** to manage department records, and **Security & Audit** to review events. The shell checks the API when it opens. In Overview, use **Check again** or **Retry** to make a fresh liveness request. For manual startup, press `Ctrl+C` in each service terminal to stop it.
 
-In **Knowledge Base**, create a collection and upload PDF, DOCX, TXT, CSV, or Markdown. The default upload limits are five files per batch and 10 MiB per file. Open a document's details to inspect its text, chunks, source locations, and versions. A scanned PDF needs OCR before extraction. The AI Assistant still supports local drafts as a preview. Browser captures are under the Git-ignored `.local/screenshots/` directory.
+In **Knowledge Base**, create a collection and upload PDF, DOCX, TXT, CSV, or Markdown. The default upload limits are five files per batch and 10 MiB per file. Open a document's details to inspect its text, chunks, source locations, and versions. A scanned PDF needs OCR before extraction. The AI Assistant uses authenticated retrieval and optional local generation. Conversation turns stay in page memory.
 
 ## Enable local semantic search
 
@@ -187,6 +187,7 @@ To include the PostgreSQL suite, set `NEXUSRAG_TEST_SERVER_URL` to the local ser
 
 ## Documentation
 
+- [Synthetic demonstration and reproducible commands](docs/SYNTHETIC_DEMO.md)
 - [Architecture and API conventions](docs/ARCHITECTURE.md)
 - [Project status and verification](docs/PROJECT_STATUS.md)
 - [Roadmap](docs/ROADMAP.md)

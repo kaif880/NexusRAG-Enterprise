@@ -1,5 +1,28 @@
 # Architecture
 
+## Current workspace flow
+
+```mermaid
+flowchart LR
+  Browser[Authenticated workspace] --> API[FastAPI permission checks]
+  API --> Ingest[Ingestion and indexing workers]
+  Ingest --> Evidence[(Published chunks and pgvector)]
+  API --> RAG[Scoped retrieval and optional local answer]
+  RAG --> Evidence
+  API --> Agent[Bounded LangGraph workflow]
+  Agent --> MCP[Private stdio MCP]
+  MCP --> Scope[PostgreSQL session and row checks]
+  Scope --> Evidence
+  Scope --> Tickets[(Department-scoped tickets)]
+  Agent --> Review[Signed evidence-backed proposal]
+  Review --> Approval[Separate administrator decision]
+  Approval -->|Record manual plan| Tickets
+  API --> Metrics[Sanitized in-memory metrics]
+  Metrics -->|Monitoring permission| Browser
+```
+
+The browser keeps the shell and health indicator mounted while loading heavier workspace pages on demand. The AI Evaluation page displays the recorded synthetic evidence. Observability displays the current API process window and labels missing measurements. Citation links independently reauthorize their precise source. [Demo walkthrough](SYNTHETIC_DEMO.md) · [Worker security limits](SECURITY.md#phase-10a-worker-authorization)
+
 ## Phase 8A ticket approvals
 
 The authenticated investigation API issues a short-lived, requester-bound receipt for each eligible recommendation. The approval API persists the signed intent and its evidence digests. A distinct administrator reviews the proposal in the Approvals queue. Administrators assigned to a department review there, while unassigned administrators have organization-wide review scope. Engineers can submit and see their own proposals within their department.
