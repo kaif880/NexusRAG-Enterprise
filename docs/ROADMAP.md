@@ -1,6 +1,6 @@
 # Roadmap
 
-NexusRAG Enterprise is a portfolio project for Capgemini 2027 computer science campus recruitment. Each phase produces a runnable slice with evidence that its critical path works.
+Each phase produces a runnable slice with evidence that its critical path works.
 
 | Phase | Scope | Exit evidence |
 | --- | --- | --- |
