@@ -2,7 +2,7 @@
 
 Permission-scoped knowledge retrieval, grounded answers, and human-reviewed IT incident workflows.
 
-NexusRAG Enterprise is a computer science portfolio project for Capgemini 2027 campus recruitment. The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact citations. LangGraph uses private MCP tools for read-only retrieval and incident investigation. A separate reviewer can approve an evidence-backed manual plan and record it in ticket history. Administrators can inspect bounded, sanitized execution metrics. [Roadmap](docs/ROADMAP.md)
+The authenticated workspace supports document ingestion, version history, semantic, keyword, and hybrid search, and grounded answers with exact citations. LangGraph uses private MCP tools for read-only retrieval and incident investigation. A separate reviewer can approve an evidence-backed manual plan and record it in ticket history. Administrators can inspect bounded, sanitized execution metrics. [Roadmap](docs/ROADMAP.md)
 
 ## Core workflows
 
