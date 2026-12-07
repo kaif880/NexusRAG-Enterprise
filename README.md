@@ -11,7 +11,7 @@
 
 NexusRAG helps teams find authorized institutional knowledge, verify the sources behind AI-generated answers, and investigate IT incidents without giving an AI agent unrestricted write access. It combines retrieval-augmented generation (RAG), database-enforced access control, and an evidence-backed human approval workflow.
 
-[Architecture](docs/ARCHITECTURE.md) · [Setup](SETUP.md) · [Demo walkthrough](docs/SYNTHETIC_DEMO.md) · [Verification](docs/PROJECT_STATUS.md) · [Security](docs/SECURITY.md)
+[Screenshots](#application-gallery) · [Architecture](docs/ARCHITECTURE.md) · [Setup](SETUP.md) · [Demo walkthrough](docs/SYNTHETIC_DEMO.md) · [Verification](docs/PROJECT_STATUS.md) · [Security](docs/SECURITY.md)
 
 ## Core workflows
 
@@ -25,6 +25,22 @@ NexusRAG helps teams find authorized institutional knowledge, verify the sources
 | Human approval | Signed evidence-backed proposals, separate reviewer and audited manual-plan recording |
 | Identity and governance | JWT, rotating sessions, RBAC, PostgreSQL row policies and audit records |
 | Observability | Sanitized request-correlated traces, latency and outcome metrics |
+
+## Application gallery
+
+Captured in Chrome against a running NexusRAG instance with an isolated PostgreSQL database and synthetic IT operations data. The assistant and investigations used a deterministic demo provider. The browser opened the assistant citation and verified the exact highlighted passage. Observability shows requests measured during this demo. Select any image to view it at full resolution.
+
+### Overview dashboard
+
+[![Workspace overview with backend readiness, document indexing totals, and module navigation](docs/screenshots/overview.webp)](docs/screenshots/overview.webp)
+
+| Knowledge Base | Intelligent Search |
+| --- | --- |
+| [![Published support documents with collection filters and processing status](docs/screenshots/knowledge-base.webp)](docs/screenshots/knowledge-base.webp) | [![Semantic search with ranked passages, similarity scores, and source previews](docs/screenshots/intelligent-search.webp)](docs/screenshots/intelligent-search.webp) |
+| **AI Assistant** | **Incidents & Tickets** |
+| [![Grounded account recovery answer with a verified citation to the exact source location](docs/screenshots/ai-assistant.webp)](docs/screenshots/ai-assistant.webp) | [![IT incident queue with severity filters and a gateway connectivity ticket open](docs/screenshots/incidents-tickets.webp)](docs/screenshots/incidents-tickets.webp) |
+| **Human Approvals** | **Observability Dashboard** |
+| [![Approval queue with a pending manual plan, runbook evidence, and reviewer actions](docs/screenshots/human-approvals.webp)](docs/screenshots/human-approvals.webp) | [![Operation counts, latency percentiles, and sanitized request traces from the demo](docs/screenshots/observability.webp)](docs/screenshots/observability.webp) |
 
 ## Architecture
 
